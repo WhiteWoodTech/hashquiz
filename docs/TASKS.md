@@ -32,10 +32,16 @@ Y a t'il un pb de divulgation des réponses au autres (WS) ?
 
 ## Backlog
 
-### SEO catalogue (parked 2026-11-28, see [`SEO_AUDIT.md`](SEO_AUDIT.md) P2.9)
+### SEO and GEO (see [`SEO_AUDIT.md`](SEO_AUDIT.md))
 
-- [ ] Quiz details page (every question, answer and explanation) for signed-in hosts only: never public, never indexed
-- [ ] Sample questions on the public quiz page, excluded from the questions drawn for a game
+Deployment settings (domains, Vercel variables, Search Console) and the static site are tracked in
+`WhiteWoodTech/hashquiz-trainings-decks`, file `docs/SEO_STATIC_SITE.md`.
+
+- [ ] Move the player screen from `/` to `/join` once the landing page serves the root (P2.11)
+- [ ] Quiz details page (every question, answer and explanation) for signed-in hosts only: never public, never
+      indexed (P2.9, parked 2026-11-28)
+- [ ] Sample questions on the public quiz page, excluded from the questions drawn for a game (P2.9, parked)
+- [ ] Priority 3 items worth doing in this repository: per-deck OG image (P3.7), lighter host bundle (P3.6)
 
 ### Licensing (fair-code open-core)
 
@@ -107,6 +113,9 @@ Y a t'il un pb de divulgation des réponses au autres (WS) ?
 
 ## Completed
 
+- [x] SEO phase 1 and public quiz catalogue (`hashquiz@1.0.0-beta.7`): meta tags, manifest, OG image, `noindex`
+      on the host, `robots.txt`, `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE` / `HASHQUIZ_CATALOG`,
+      `--public`, `/quiz/` pages with JSON-LD, `404.html` and `sitemap.xml` (#55, #57)
 - [x] Backend plugins : `@hashquiz/backend-local` / `@hashquiz/backend-supabase` derrière les ports de `@hashquiz/core`
       (`SoloBackend`), solo local sur `hashquiz dev` (SQLite `.hashquiz/solo.db`, rescoring serveur, présence WS),
       Edge Function qui lit `decks.json` depuis `HASHQUIZ_SITE_URL`, commande `hashquiz supabase deploy`, projet

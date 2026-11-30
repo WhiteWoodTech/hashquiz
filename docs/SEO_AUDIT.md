@@ -6,6 +6,23 @@ Audit réalisé le 25 novembre 2026 sur la branche `develop` (commit `30a6af8`) 
 Objectif : rendre HashQuiz trouvable sur Google/Bing **et** citable par les moteurs de réponse IA
 (ChatGPT, Claude, Perplexity, Gemini, Google AI Overviews), sans dégrader l'expérience de jeu.
 
+## État au 30 novembre 2026
+
+Les parties « outil » de la priorité 1 et du catalogue de la priorité 2 sont livrées dans le paquet npm
+`hashquiz@1.0.0-beta.7` (#55, #57). Ce qui reste :
+
+| Reste à faire | Où | Suivi |
+| --- | --- | --- |
+| Domaines `hashquiz.ai` / `hashquiz.dev`, 301 des `*.vercel.app`, variables `HASHQUIZ_SITE_URL` et `HASHQUIZ_LANG` (P1.8) | Vercel | Dépôts de decks |
+| Google Search Console et Bing Webmaster Tools (P1.9) | Hors dépôt | Dépôts de decks |
+| Site statique : accueil, format, alternative à Kahoot, FAQ, `llms-full.txt` (P2.1 à P2.6) | Nouveau projet | `hashquiz-trainings-decks`, `docs/SEO_STATIC_SITE.md` |
+| Écran joueur sous `/join` (P2.11), avec la landing | Ce dépôt | `docs/TASKS.md` |
+| Page de détails réservée aux animateurs, questions d'exemple hors tirage (P2.9) | Ce dépôt | `docs/TASKS.md` |
+| Priorité 3 | Variable | Section 5 |
+
+Le catalogue public (`HASHQUIZ_CATALOG=true`) reste désactivé par défaut. Il est désactivé pour
+`hashquiz-trainings-decks` et disponible pour le dépôt de démonstration `hashquiz-decks`.
+
 ## Sommaire
 
 - [1. Synthèse](#1-synthèse)
@@ -35,8 +52,8 @@ vide : sans exécuter le JavaScript, un robot ne voit qu'un titre (« HashQuiz P
 lisible sans JavaScript**. L'architecture retenue (voir [5.2](#priorité-2--important-sous-un-à-deux-mois)) :
 
 - un **site statique séparé** porte l'acquisition : accueil, landing, documentation du format `.hashquiz.md`, FAQ ;
-- l'**application** garde ses propres pages publiques : l'index des quiz publics, une page par quiz et une page de
-  détails ; ces pages doivent être pré-rendues pour être indexables ;
+- l'**application** garde ses propres pages publiques, pré-rendues pour être indexables : l'index des quiz publics et
+  une page par quiz (la page de détails sera réservée aux animateurs connectés) ;
 - les écrans de jeu (host, lobby, partie) restent en `noindex`.
 
 ## 2. Constat technique
@@ -114,7 +131,7 @@ Bases techniques sans lesquelles rien d'autre ne sert. Faible effort, fort impac
 | P1.4 | ✅ Description et `theme-color` dans les deux `index.html` ; `lang` (`HASHQUIZ_LANG`) et canonical (`HASHQUIZ_SITE_URL`) posés au build, car ils dépendent du déploiement | S | `apps/*/index.html`, `hashquiz build` |
 | P1.5 | ✅ Favicon (déjà là), `manifest.webmanifest` et icônes 192/512 px | S | `apps/player/public/` |
 | P1.6 | ✅ Open Graph et Twitter Card, image `og.png` 1200×630 aux couleurs de la marque ; `og:image` rendue absolue au build | S | `apps/player/` |
-| P1.7 | ↪️ `llms.txt` : propre à chaque site, donc fourni par le dépôt de decks via `public/` (copié par `hashquiz build`) | S | `hashquiz-trainings-decks` |
+| P1.7 | ↪️ `llms.txt` : propre à chaque site, donc fourni par le dépôt de decks via `public/` (copié par `hashquiz build`) ; en place dans `hashquiz-decks` | S | Dépôts de decks |
 | P1.8 | ⏳ Domaines : `hashquiz.ai` pour le produit, `hashquiz.dev` pour la documentation technique et la communauté ; redirection 301 des `*.vercel.app` à faire dans Vercel | S | Vercel |
 | P1.9 | ⏳ Inscrire les domaines dans Google Search Console et Bing Webmaster Tools (Bing alimente ChatGPT Search et Copilot) | S | Hors dépôt |
 
@@ -127,8 +144,8 @@ réglages génériques, et chaque déploiement apporte ce qui lui est propre :
 
 | Où | Quoi |
 | --- | --- |
-| `hashquiz` (ce dépôt) | Métadonnées, manifest, icônes, image OG par défaut, `noindex`, variables `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE`, option `--public` de `hashquiz build` (voir `docs/PACKAGE.md`) |
-| Dépôt de decks déployé (`WhiteWoodTech/hashquiz-trainings-decks`) | Valeurs des variables, `public/llms.txt`, `public/sitemap.xml`, image OG dédiée si besoin, domaine |
+| `hashquiz` (ce dépôt) | Métadonnées, manifest, icônes, image OG par défaut, `noindex`, variables `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE` / `HASHQUIZ_CATALOG`, catalogue `/quiz/`, option `--public` de `hashquiz build` (voir `docs/PACKAGE.md`) |
+| Dépôts de decks (`WhiteWoodTech/hashquiz-trainings-decks`, `maxime-lenne/hashquiz-decks`) | Valeurs des variables, choix du catalogue, `public/llms.txt`, image OG dédiée si besoin, domaine |
 | Site statique (mis de côté) | Accueil, landing, FAQ, pages éditoriales de la P2 : suivi dans `hashquiz-trainings-decks`, fichier `docs/SEO_STATIC_SITE.md` |
 
 ### Priorité 2 : important, sous un à deux mois
@@ -142,7 +159,7 @@ Le contenu public se répartit sur deux projets, chacun avec un rôle clair :
 | Projet | Rôle | Pages | Indexation |
 | --- | --- | --- | --- |
 | **Site statique** (nouveau) | Acquisition : expliquer, convaincre, être cité | Accueil, landing, format `.hashquiz.md`, alternative à Kahoot, FAQ, `llms.txt` | Indexé, priorité SEO et GEO |
-| **Application** (existante) | Catalogue et jeu | Index des quiz publics, une page par quiz, page de détails | Pages catalogue indexées (pré-rendues) |
+| **Application** (existante) | Catalogue et jeu | Index des quiz publics, une page par quiz (la page de détails sera réservée aux animateurs) | Pages catalogue indexées (pré-rendues) |
 | **Application** (existante) | Partie en cours | Host, lobby, question, podium, écran joueur | `noindex` |
 
 Points d'attention liés à cette séparation :
@@ -154,8 +171,8 @@ Points d'attention liés à cette séparation :
   renvoie vers l'accueil et la documentation. Sans liens, les deux projets se partagent mal leur popularité.
 - **Pas de doublon** : la description d'un quiz vit dans l'application (page quiz) ; le site statique la résume et
   pointe vers elle, sans copier la page. Un `canonical` sur chaque page évite toute ambiguïté.
-- **Pages catalogue de l'application lisibles sans JS** : l'application est une SPA Vue, donc l'index, les pages quiz
-  et les pages de détails doivent être générées en HTML au build (voir [la mise en œuvre](#mise-en-œuvre-suggérée-du-pré-rendu)).
+- **Pages catalogue de l'application lisibles sans JS** : l'application est une SPA Vue, donc l'index et les pages
+  quiz sont générés en HTML par `hashquiz build` (fait, voir P2.7).
 
 #### Site statique
 
@@ -173,8 +190,9 @@ Mis de côté le 28 novembre 2026 : ce bloc est suivi dans `WhiteWoodTech/hashqu
 
 #### Pages publiques de l'application
 
-Fait le 28 novembre 2026 : `hashquiz build` écrit ces pages en HTML statique (sans JavaScript) quand
-`HASHQUIZ_CATALOG=true`. Aucune page ne montre de question ni de réponse : elles restent réservées aux animateurs.
+Fait le 28 novembre 2026, publié dans `hashquiz@1.0.0-beta.7` : `hashquiz build` écrit ces pages en HTML
+statique (sans JavaScript) quand `HASHQUIZ_CATALOG=true`. Aucune page ne montre de question ni de réponse :
+elles restent réservées aux animateurs.
 Le catalogue est **désactivé par défaut** : chaque dépôt de decks choisit de lister ses quiz publiquement.
 Libellés en français avec `HASHQUIZ_LANG=fr`, en anglais sinon.
 
@@ -291,8 +309,7 @@ Sur le host, ajouter en plus `<meta name="robots" content="noindex, nofollow">`.
 
 ## Quiz disponibles
 
-- [Docker](https://example.com/quiz/docker-fundamentals): bases de Docker, 30 questions
-- [IA générative](https://example.com/quiz/genai-llm-introduction): fondamentaux des LLM, 29 questions
+- [IA générative](https://example.com/quiz/genai-introduction/): fondamentaux des LLM, 10 questions
 
 ## Optional
 
@@ -300,6 +317,8 @@ Sur le host, ajouter en plus `<meta name="robots" content="noindex, nofollow">`.
 ```
 
 ### JSON-LD d'une page de deck
+
+Sans `hasPart` ni `acceptedAnswer` : aucune question ni réponse n'est publiée (décision du 28/11/2026).
 
 ```html
 <script type="application/ld+json">
@@ -312,28 +331,16 @@ Sur le host, ajouter en plus `<meta name="robots" content="noindex, nofollow">`.
   "educationalLevel": "intermediate",
   "keywords": "docker, image, container",
   "author": { "@type": "Person", "name": "Maxime Lenne" },
-  "isAccessibleForFree": true,
-  "hasPart": [{
-    "@type": "Question",
-    "name": "Qu'est-ce qu'une image Docker ?",
-    "acceptedAnswer": {
-      "@type": "Answer",
-      "text": "Un modèle en lecture seule pour créer des conteneurs."
-    }
-  }]
+  "isAccessibleForFree": true
 }
 </script>
 ```
 
 ### Mise en œuvre suggérée du pré-rendu
 
-**Pages publiques de l'application.** Pas besoin de migrer vers Nuxt. Un script Bun lancé avant `build:web` peut lire
-`decks/**/*.hashquiz.md` avec `@hashquiz/parser` (déjà utilisé par le host) et écrire des fichiers HTML statiques :
-`dist/quiz/index.html`, `dist/quiz/<id>/index.html`, `dist/quiz/<id>/details/index.html` et
-`dist/quiz/tag/<tag>/index.html`, ainsi que le `sitemap.xml` de l'app. Ces pages peuvent ensuite être « hydratées » par
-Vue pour l'interactivité (bouton « Jouer »), mais leur contenu doit être présent dans le HTML. Les réécritures de
-`vercel.json` sont à ajuster pour ne pas les masquer derrière le SPA. Alternative équivalente : `vite-ssg` sur une
-petite app Vue dédiée au catalogue.
+**Pages publiques de l'application.** Fait dans `packages/server/src/catalog.ts` : `hashquiz build` lit les decks
+avec `@hashquiz/parser` et écrit `quiz/index.html`, `quiz/<slug>/index.html`, `quiz/tag/<tag>/index.html`,
+`404.html` et `sitemap.xml`, sans JavaScript.
 
 **Site statique.** N'importe quel générateur statique convient (Astro est un bon choix : HTML pur par défaut,
 Markdown natif, sitemap intégré). Il peut lire les mêmes `.hashquiz.md` du dépôt pour générer `llms-full.txt` et les

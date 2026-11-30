@@ -29,7 +29,8 @@
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { BrandLogo, FxBackdrop } from '@hashquiz/ui'
 import { useGameStore } from './stores/game'
-import { useSoloStore, setSoloDeps } from './stores/solo'
+import { useSoloStore } from './stores/solo'
+import { loadSoloDeps } from './solo/load-deps'
 import { parseSoloHash } from './solo/route'
 import JoinView     from './views/JoinView.vue'
 import LobbyView    from './views/LobbyView.vue'
@@ -45,7 +46,6 @@ const game = useGameStore()
 const solo = useSoloStore()
 const soloDeckId = ref<string | null>(null)
 const soloReady = ref(false)
-let depsLoaded = false
 
 /** Follows the hash; `reopen` restarts the current solo deck even when the hash is unchanged. */
 async function syncRoute(reopen = false) {
@@ -55,11 +55,7 @@ async function syncRoute(reopen = false) {
   soloDeckId.value = deckId
   soloReady.value = false
   if (deckId === null) return
-  if (!depsLoaded) {
-    const { defaultSoloDeps } = await import('./solo/deps')
-    setSoloDeps(defaultSoloDeps())
-    depsLoaded = true
-  }
+  await loadSoloDeps()
   if (soloDeckId.value !== deckId) return
   // open() sets the phase (`loading`) synchronously; the deck, then the leaderboard, fill in when they arrive.
   const opening = solo.open(deckId)

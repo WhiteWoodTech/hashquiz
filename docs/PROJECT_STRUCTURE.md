@@ -56,9 +56,9 @@ hashquiz/
 │           │   ├── format.ts        # Time formatting
 │           │   └── solo.css
 │           ├── components/
-│           │   ├── SoloCatalog.vue  # « Ou jouez en solo » list under the join form (lazy chunk)
+│           │   ├── SoloCatalog.vue  # « Ou jouez en solo » list under the join form (lazy chunk), "Créer mon quiz" card first
 │           │   ├── SoloLeaderboard.vue # Live players + past runs
-│           │   └── LeadForm.vue     # HashQuiz interest form
+│           │   └── LeadForm.vue     # "Create my quiz" form: email, segment, founders offer
 │           └── views/
 │               ├── JoinView.vue     # Join code + pseudo/email form
 │               ├── LobbyView.vue    # Waiting room

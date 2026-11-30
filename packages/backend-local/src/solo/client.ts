@@ -1,6 +1,6 @@
 // Browser-safe: the local solo backend over HTTP + WS to the `hashquiz dev` server. No Bun import.
 import {
-  EMAIL_RE,
+  EMAIL_RE, type LeadDetails,
   type LivePlayer, type LiveState, type Outcome, type RankedRun, type SoloApiPort, type SoloBackend,
   type SoloLivePort, type SoloRunSubmission, type SubmittedRun,
 } from '@hashquiz/core'
@@ -97,10 +97,10 @@ class LocalSoloApi implements SoloApiPort {
     return isRecord(d) && typeof d.rank === 'number' ? { ok: true, value: d.rank } : fail('invalid response')
   }
 
-  async submitLead(email: string, deckId: string): Promise<Outcome<void>> {
+  async submitLead(email: string, deckId: string | null, details: LeadDetails = {}): Promise<Outcome<void>> {
     const trimmed = email.trim()
     if (!EMAIL_RE.test(trimmed)) return fail('invalid email')
-    const r = await this.call('/solo/leads', { email: trimmed, deckId })
+    const r = await this.call('/solo/leads', { email: trimmed, deckId, ...details })
     return r.ok ? { ok: true, value: undefined } : r
   }
 

@@ -1,5 +1,5 @@
 // Server-side only (Bun): the local solo HTTP endpoints and WS presence hub of `hashquiz dev`.
-import { EMAIL_RE, verifySoloRun, type LivePlayer, type LiveState, type SoloRunSubmission } from '@hashquiz/core'
+import { EMAIL_RE, isLeadSegment, isLeadSource, verifySoloRun, type LivePlayer, type LiveState, type SoloRunSubmission } from '@hashquiz/core'
 import type { SoloDeckSource } from '@hashquiz/core/solo-decks'
 import { soloTopic, type SoloServerMsg } from './protocol'
 import type { SoloStore } from './store'
@@ -107,13 +107,20 @@ export function createSoloHttpHandler(o: SoloServiceOptions): (req: Request) => 
     const body = await parseBody(req)
     if (!body.ok) return body.res
     if (!isRecord(body.value)) return reason(422, 'invalid lead')
-    const { email, deckId } = body.value
+    const { email, deckId, segment, founders, source } = body.value
     if (typeof email !== 'string' || email.length > 254 || !EMAIL_RE.test(email)) return reason(422, 'invalid email')
     if (deckId !== undefined && deckId !== null && (typeof deckId !== 'string' || deckId.length > 200)) {
       return reason(422, 'invalid deckId')
     }
+    if (segment !== undefined && segment !== null && !isLeadSegment(segment)) return reason(422, 'invalid segment')
+    if (founders !== undefined && typeof founders !== 'boolean') return reason(422, 'invalid founders')
+    if (source !== undefined && source !== null && !isLeadSource(source)) return reason(422, 'invalid source')
     // Inputs are validated above: a throw here is a real store failure, answered by the router's catch.
-    o.store.insertLead(email, typeof deckId === 'string' ? deckId : null)
+    o.store.insertLead(email, typeof deckId === 'string' ? deckId : null, {
+      segment: isLeadSegment(segment) ? segment : undefined,
+      founders: founders === true,
+      source: isLeadSource(source) ? source : undefined,
+    })
     return empty(204)
   }
 

@@ -1,6 +1,6 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import {
-  EMAIL_RE, verifySoloRun,
+  EMAIL_RE, type LeadDetails, verifySoloRun,
   type Outcome, type Quiz, type RankedRun, type SoloApiPort, type SoloRunSubmission, type SubmittedRun,
 } from '@hashquiz/core'
 import { REBUILD_MIN_MS, realtimeSettled } from './live'
@@ -125,11 +125,18 @@ export class SoloApi implements SoloApiPort {
   }
 
   /** Insert only: anon cannot read `leads`, so the row is never selected back. */
-  async submitLead(email: string, deckId: string): Promise<Outcome<void>> {
+  async submitLead(email: string, deckId: string | null, details: LeadDetails = {}): Promise<Outcome<void>> {
     const trimmed = email.trim()
     if (!EMAIL_RE.test(trimmed)) return fail('invalid email')
     try {
-      const { error } = await this.client.from('leads').insert({ email: trimmed, consent: true, deck_id: deckId })
+      const { error } = await this.client.from('leads').insert({
+        email: trimmed,
+        consent: true,
+        deck_id: deckId,
+        segment: details.segment ?? null,
+        founders: details.founders === true,
+        source: details.source ?? null,
+      })
       if (error) return fail(error.message)
       return { ok: true, value: undefined }
     } catch (e) {

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { Database } from 'bun:sqlite'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -114,6 +115,37 @@ describe('SoloStore', () => {
     expect(() => store.insertLead(`${'a'.repeat(250)}@b.co`, 'deck')).toThrow()
     expect(() => store.insertLead('not-an-email', 'deck')).toThrow()
     expect(() => store.insertLead('a@b.co', 'd'.repeat(201))).toThrow()
+  })
+
+  test('insertLead stores the "Create my quiz" answers', () => {
+    const store = SoloStore.open(':memory:')
+    store.insertLead('a@b.co', null, { segment: 'teacher', founders: true, source: 'gallery' })
+    store.insertLead('c@d.co', 'deck')
+    const db = (store as unknown as { db: Database }).db
+    expect(db.query('SELECT deck_id, segment, founders, source FROM leads ORDER BY id').all()).toEqual([
+      { deck_id: null, segment: 'teacher', founders: 1, source: 'gallery' },
+      { deck_id: 'deck', segment: null, founders: 0, source: null },
+    ])
+  })
+
+  test('open adds the lead columns to a version 1 database', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hq-solo-'))
+    dirs.push(dir)
+    const path = join(dir, 'solo.db')
+    const v1 = new Database(path)
+    v1.run(`CREATE TABLE leads (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, consent INTEGER NOT NULL,
+      deck_id TEXT, created_at TEXT NOT NULL) STRICT`)
+    v1.run("INSERT INTO leads (email, consent, deck_id, created_at) VALUES ('old@b.co', 1, 'd', '2026-01-01')")
+    v1.close()
+    const store = SoloStore.open(path)
+    store.insertLead('new@b.co', null, { segment: 'company', source: 'solo-end' })
+    const db = (store as unknown as { db: Database }).db
+    expect(db.query('SELECT email, segment, founders, source FROM leads ORDER BY id').all()).toEqual([
+      { email: 'old@b.co', segment: null, founders: 0, source: null },
+      { email: 'new@b.co', segment: 'company', founders: 0, source: 'solo-end' },
+    ])
+    store.close()
   })
 
   test('open creates the parent directory and keeps rows across reopen', () => {

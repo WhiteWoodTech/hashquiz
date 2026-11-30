@@ -262,7 +262,6 @@ HashQuiz is **fair-code open-core**:
 - **Pro / Enterprise** (`packages/ee/`) — HashQuiz Enterprise License, license key required in production
 
 See [LICENSE.md](LICENSE.md) and the plain-language FAQ in [`docs/LICENSING.md`](docs/LICENSING.md).
-Versions up to v2.0.0 remain under MIT.
 
 ## Author
 

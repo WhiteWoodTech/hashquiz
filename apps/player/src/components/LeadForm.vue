@@ -48,6 +48,9 @@ const SEGMENT_LABELS: Record<LeadSegment, string> = {
   'training-org': 'Organisme de formation',
   company: 'Entreprise',
   teacher: 'Enseignant·e',
+  speaker: 'Speaker (conférence, meetup)',
+  'workshop-host': 'Animateur·rice d\'atelier',
+  other: 'Autre',
 }
 
 const solo = useSoloStore()

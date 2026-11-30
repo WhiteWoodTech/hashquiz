@@ -30,7 +30,16 @@ export type LiveState = Omit<LivePlayer, 'key'>
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
 /** Who leaves a lead (launch roadmap segments). Same list as the `leads.segment` check constraint. */
-export const LEAD_SEGMENTS = ['tech-trainer', 'non-tech-trainer', 'training-org', 'company', 'teacher'] as const
+export const LEAD_SEGMENTS = [
+  'tech-trainer',
+  'non-tech-trainer',
+  'training-org',
+  'company',
+  'teacher',
+  'speaker',
+  'workshop-host',
+  'other',
+] as const
 export type LeadSegment = (typeof LEAD_SEGMENTS)[number]
 
 /** Where the lead was left. Same list as the `leads.source` check constraint. */

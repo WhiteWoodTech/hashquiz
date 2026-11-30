@@ -80,7 +80,8 @@ environment variable) verified locally against a public key, with no network cal
 
 ### What about older versions?
 
-Versions up to and including v2.0.0 were released under MIT and remain available under MIT.
+The licenses above apply to the whole HashQuiz codebase, including code written before they were adopted. Every
+`hashquiz` release published on npm has shipped under them.
 
 ### How do I contribute?
 

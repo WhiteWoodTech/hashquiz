@@ -11,8 +11,6 @@ See [`docs/LICENSING.md`](docs/LICENSING.md) for a plain-language FAQ.
 
 When a directory contains its own `LICENSE` file, that file takes precedence for its contents.
 
-Versions of HashQuiz released before this change (up to and including v1.0.0) remain available under the MIT license.
-
 ---
 
 ## HashQuiz Sustainable Use License

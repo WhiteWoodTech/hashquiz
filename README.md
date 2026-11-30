@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Kahoot-alternative — real-time multiplayer quiz platform, self-hosted on LAN</strong>
+  <strong>Kahoot-like live quizzes written in Markdown. Self-hosted, players join from their phone.</strong>
 </p>
 
 <p align="center">
@@ -28,7 +28,26 @@
 
 ---
 
-Host a quiz game from your laptop. Players join via QR code or join code on their phone — no account, no cloud required.
+Write a quiz in a Markdown file, run one command, and play it live on a projector. Players join via QR code or
+join code on their phone — no account, no cloud required. Decks are plain files: version them in Git, review them
+in pull requests, or generate them with the bundled Claude Code skills.
+
+![A HashQuiz game: host screen on the left, a player's phone on the right](docs/brand/screens/demo.gif)
+
+## Quickstart
+
+Requires [Bun](https://bun.sh) 1.1 or later.
+
+```bash
+curl -o my-quiz.hashquiz.md \
+  https://raw.githubusercontent.com/WhiteWoodTech/hashquiz/develop/tests/fixtures/demo.hashquiz.md
+bunx hashquiz@beta dev my-quiz.hashquiz.md
+```
+
+Open `http://localhost:3031/host/` on the projector, players scan the QR code (same network). Edit
+`my-quiz.hashquiz.md` to write your own questions, and `bunx hashquiz@beta check my-quiz.hashquiz.md` validates it.
+A ready-to-deploy decks repository (Vercel + Supabase) is in
+[`maxime-lenne/hashquiz-decks`](https://github.com/maxime-lenne/hashquiz-decks).
 
 ## Features
 
@@ -39,7 +58,9 @@ Host a quiz game from your laptop. Players join via QR code or join code on thei
 - **Host dashboard** — timer ring, live answer count, bar chart reveal
 - **Player mobile UI** — 2×2 answer grid, timer, feedback screen, confetti podium
 - **QR code join** — scan to open the player URL pre-filled with the join code
-- **LAN-first** — works fully offline, no internet required
+- **Solo mode** — every public deck can be played alone at any time, with a shared live leaderboard
+- **LAN-first** — works fully offline, no internet required; deploy online with Vercel + Supabase
+- **Claude Code plugin** — skills to plan and generate decks from your sources
 
 ## Tech Stack
 
@@ -52,10 +73,10 @@ Host a quiz game from your laptop. Players join via QR code or join code on thei
 | Quiz format | `.hashquiz.md` (Markdown + YAML frontmatter) |
 | Monorepo | Bun workspaces |
 
-## Installation
+## Development (from source)
 
 ```bash
-git clone <repo> hashquiz
+git clone https://github.com/WhiteWoodTech/hashquiz.git
 cd hashquiz
 bun install
 ```
@@ -166,8 +187,8 @@ Decks live in their own repositories and use the published
 
 - [`maxime-lenne/hashquiz-decks`](https://github.com/maxime-lenne/hashquiz-decks): the public demo and
   example decks (GenAI introduction, tech fundamentals, AI dev), with a step-by-step Vercel + Supabase tutorial
-- [`WhiteWoodTech/hashquiz-trainings-decks`](https://github.com/WhiteWoodTech/hashquiz-trainings-decks): agentic coding,
-  cloud, GCP, MCP deep dive, observability
+- `WhiteWoodTech/hashquiz-trainings-decks` (private): the White Wood Tech training decks (agentic coding, cloud,
+  GCP, MCP deep dive, observability)
 
 The host app of this repository lists the untracked `decks/` folder (`bun run decks:clone` fills it with
 `maxime-lenne/hashquiz-decks`), else [`tests/fixtures/`](tests/fixtures/); set `HASHQUIZ_DECKS_DIR`, relative to

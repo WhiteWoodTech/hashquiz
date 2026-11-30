@@ -1,8 +1,5 @@
 # HashQuiz licensing
 
-> **DRAFT — not yet reviewed by a lawyer.** The texts below describe the intended licensing model.
-> They must be reviewed before the repository is made public.
-
 HashQuiz is **fair-code open-core**. The repository contains code under three licenses.
 See [`docs/LICENSING.md`](docs/LICENSING.md) for a plain-language FAQ.
 
@@ -14,15 +11,15 @@ See [`docs/LICENSING.md`](docs/LICENSING.md) for a plain-language FAQ.
 
 When a directory contains its own `LICENSE` file, that file takes precedence for its contents.
 
-Versions of HashQuiz released before this change (up to and including v2.0.0) remain available under the MIT license.
+Versions of HashQuiz released before this change (up to and including v1.0.0) remain available under the MIT license.
 
 ---
 
 ## HashQuiz Sustainable Use License
 
-Version 1.0 (draft)
+Version 1.0
 
-Copyright (c) 2024-present Maxime Lenne
+Copyright (c) 2024-present White Wood Tech
 
 ### Acceptance
 

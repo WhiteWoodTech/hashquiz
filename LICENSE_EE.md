@@ -1,10 +1,8 @@
 # HashQuiz Enterprise License
 
-> **DRAFT — not yet reviewed by a lawyer.**
+Version 1.0
 
-Version 1.0 (draft)
-
-Copyright (c) 2024-present Maxime Lenne
+Copyright (c) 2024-present White Wood Tech
 
 This license applies to `packages/ee/`, and to any file whose name contains `.ee.` or whose path contains a `.ee`
 directory (the "Enterprise Software").

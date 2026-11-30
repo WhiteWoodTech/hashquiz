@@ -3,8 +3,6 @@
 How HashQuiz is licensed, in plain language. The legal texts are in [`LICENSE.md`](../LICENSE.md) and
 [`LICENSE_EE.md`](../LICENSE_EE.md).
 
-> **Status: draft.** The model below is decided; the legal wording still has to be reviewed by a lawyer.
-
 ---
 
 ## The model: fair-code open-core
@@ -93,8 +91,9 @@ the code under these licenses.
 
 ## Open tasks
 
-- [ ] Legal review of `LICENSE.md`, `LICENSE_EE.md` and `CLA.md`
-- [ ] Decide the licensor entity (individual or company) and transfer the IP to the company before fundraising
+- [x] Legal review of `LICENSE.md`, `LICENSE_EE.md` and `CLA.md`
+- [x] Decide the licensor entity (individual or company) and transfer the IP to the company before fundraising
+→ company White Wood Tech
 - [ ] Implement offline license key verification in `packages/ee/`
 - [ ] Set up a CLA bot on pull requests
 - [ ] Write HashQuiz Cloud terms of service

@@ -1,7 +1,5 @@
 # HashQuiz Individual Contributor License Agreement
 
-> **DRAFT — not yet reviewed by a lawyer.**
-
 Thank you for your interest in contributing to HashQuiz. This agreement clarifies the rights you grant on your
 contributions, so the project can keep distributing them under its licenses (MIT, HashQuiz Sustainable Use License
 and HashQuiz Enterprise License) and change those licenses in the future.

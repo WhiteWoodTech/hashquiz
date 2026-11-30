@@ -6,11 +6,21 @@
 # =============================================================================
 repository:
 
+  # Description shown on GitHub and in search results
+  description: >-
+    Kahoot-like live quizzes written in Markdown. Self-hosted, fair-code.
+    Players join from their phone, no account.
+
   # Homepage URL
-  homepage: https://maxime-lenne.fr
+  homepage: https://hashquiz.ai
+
+  # Topics (comma-separated)
+  topics: >-
+    quiz, kahoot-alternative, markdown, self-hosted, quiz-game, multiplayer, realtime,
+    websocket, vue, bun, training, quiz-as-code, claude-code, fair-code
 
   # Visibility
-  private: true
+  private: false
 
   # Features
   has_issues: true

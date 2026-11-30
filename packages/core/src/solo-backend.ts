@@ -29,6 +29,25 @@ export type LiveState = Omit<LivePlayer, 'key'>
 /** Same check as the `leads.email` constraint in the Supabase database. */
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
+/** Who leaves a lead (launch roadmap segments). Same list as the `leads.segment` check constraint. */
+export const LEAD_SEGMENTS = ['tech-trainer', 'non-tech-trainer', 'training-org', 'company', 'teacher'] as const
+export type LeadSegment = (typeof LEAD_SEGMENTS)[number]
+
+/** Where the lead was left. Same list as the `leads.source` check constraint. */
+export const LEAD_SOURCES = ['solo-end', 'gallery', 'podium'] as const
+export type LeadSource = (typeof LEAD_SOURCES)[number]
+
+/** Optional answers of the "Create my quiz" form, stored next to the email. */
+export interface LeadDetails {
+  segment?: LeadSegment
+  /** Wants the founders offer (pre-sale). */
+  founders?: boolean
+  source?: LeadSource
+}
+
+export const isLeadSegment = (v: unknown): v is LeadSegment => (LEAD_SEGMENTS as readonly unknown[]).includes(v)
+export const isLeadSource = (v: unknown): v is LeadSource => (LEAD_SOURCES as readonly unknown[]).includes(v)
+
 export interface SoloApiPort {
   /** `quiz` is used by backends that score in the browser; server-scored backends ignore it. */
   submitRun(sub: SoloRunSubmission, quiz: Quiz): Promise<Outcome<SubmittedRun>>
@@ -36,7 +55,8 @@ export interface SoloApiPort {
   fetchRun(runId: string): Promise<Outcome<RankedRun>>
   fetchCount(deckId: string): Promise<Outcome<number>>
   fetchRank(runId: string): Promise<Outcome<number>>
-  submitLead(email: string, deckId: string): Promise<Outcome<void>>
+  /** `deckId` is `null` when the lead does not come from a deck (the gallery card). */
+  submitLead(email: string, deckId: string | null, details?: LeadDetails): Promise<Outcome<void>>
   /** The returned unsubscribe may resolve later; callers await it before subscribing the same deck again. */
   onNewRun(deckId: string, cb: () => void): () => void | Promise<void>
 }

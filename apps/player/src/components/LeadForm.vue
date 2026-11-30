@@ -1,8 +1,8 @@
 <template>
   <section class="lead" aria-labelledby="lead-title">
-    <p v-if="state === 'done'" class="lead__thanks" role="status">Merci, on vous tient au courant de HashQuiz !</p>
+    <p v-if="state === 'done'" class="lead__thanks" role="status">Merci, vous serez prévenu·e du lancement !</p>
     <form v-else class="lead__form" novalidate @submit.prevent="send">
-      <h3 id="lead-title" class="lead__title">HashQuiz arrive bientôt</h3>
+      <h3 id="lead-title" class="lead__title">Créez vos propres quiz : bientôt disponible</h3>
       <label class="solo-label" for="lead-email">Email</label>
       <input
         id="lead-email"
@@ -14,11 +14,20 @@
         required
         :aria-invalid="email !== '' && !emailOk"
       />
+      <label class="solo-label" for="lead-segment">Vous êtes</label>
+      <select id="lead-segment" v-model="segment" class="solo-input" required>
+        <option value="" disabled>Choisir…</option>
+        <option v-for="s in LEAD_SEGMENTS" :key="s" :value="s">{{ SEGMENT_LABELS[s] }}</option>
+      </select>
+      <label class="lead__consent">
+        <input v-model="founders" type="checkbox" />
+        <span>Je veux l'offre fondateurs (prévente)</span>
+      </label>
       <label class="lead__consent">
         <input v-model="consent" type="checkbox" required />
         <span>J'accepte d'être recontacté·e au sujet de HashQuiz</span>
       </label>
-      <button class="solo-btn solo-btn--ghost hq-press" type="submit" :disabled="!canSend">Tenir au courant</button>
+      <button class="solo-btn solo-btn--ghost hq-press" type="submit" :disabled="!canSend">Me prévenir</button>
       <p v-if="state === 'error'" class="lead__error" role="status">Oups, réessayez.</p>
     </form>
   </section>
@@ -26,22 +35,37 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { EMAIL_RE } from '@hashquiz/core'
+import { EMAIL_RE, LEAD_SEGMENTS, isLeadSegment, type LeadSegment, type LeadSource } from '@hashquiz/core'
 import { useSoloStore } from '../stores/solo'
+import { loadSoloDeps } from '../solo/load-deps'
+import '../solo/solo.css'
+
+const props = withDefaults(defineProps<{ source?: LeadSource }>(), { source: 'solo-end' })
+
+const SEGMENT_LABELS: Record<LeadSegment, string> = {
+  'tech-trainer': 'Formateur·rice tech',
+  'non-tech-trainer': 'Formateur·rice non tech',
+  'training-org': 'Organisme de formation',
+  company: 'Entreprise',
+  teacher: 'Enseignant·e',
+}
 
 const solo = useSoloStore()
 const email = ref('')
+const segment = ref<LeadSegment | ''>('')
+const founders = ref(false)
 const consent = ref(false)
 const state = ref<'idle' | 'sending' | 'done' | 'error'>('idle')
 
 const emailOk = computed(() => EMAIL_RE.test(email.value.trim()))
-const canSend = computed(() => emailOk.value && consent.value && state.value !== 'sending')
+const canSend = computed(() => emailOk.value && isLeadSegment(segment.value) && consent.value && state.value !== 'sending')
 
 async function send() {
-  if (!canSend.value) return
+  if (!canSend.value || !isLeadSegment(segment.value)) return
   state.value = 'sending'
+  await loadSoloDeps()
   // Same outcome whether or not the email was already known.
-  const r = await solo.submitLead(email.value)
+  const r = await solo.submitLead(email.value, { segment: segment.value, founders: founders.value, source: props.source })
   state.value = r.ok ? 'done' : 'error'
 }
 </script>

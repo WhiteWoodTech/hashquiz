@@ -150,7 +150,19 @@ describe('SoloApi reads and leads', () => {
     c.tableResult = { error: null }
     expect(await new SoloApi(as(), 'browser').submitLead(' a@b.co ', 'd')).toEqual({ ok: true, value: undefined })
     expect(c.queries[0].table).toBe('leads')
-    expect(c.queries[0].q.calls).toEqual([['insert', [{ email: 'a@b.co', consent: true, deck_id: 'd' }]]])
+    expect(c.queries[0].q.calls).toEqual([['insert', [
+      { email: 'a@b.co', consent: true, deck_id: 'd', segment: null, founders: false, source: null },
+    ]]])
+  })
+
+  test('submitLead stores the "Create my quiz" answers, without a deck from the gallery', async () => {
+    const { c, as } = make()
+    c.tableResult = { error: null }
+    const details = { segment: 'teacher', founders: true, source: 'gallery' } as const
+    expect(await new SoloApi(as(), 'browser').submitLead('a@b.co', null, details)).toEqual({ ok: true, value: undefined })
+    expect(c.queries[0].q.calls).toEqual([['insert', [
+      { email: 'a@b.co', consent: true, deck_id: null, segment: 'teacher', founders: true, source: 'gallery' },
+    ]]])
   })
 
   test('fetchCount counts the deck runs with a head-only exact count', async () => {

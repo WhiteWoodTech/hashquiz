@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { EMAIL_RE, type RankedRun, type VerifiedRun } from '@hashquiz/core'
+import { EMAIL_RE, type LeadDetails, type RankedRun, type VerifiedRun } from '@hashquiz/core'
 
 /** Server-side only (`bun:sqlite`): never import this from an app bundle. */
 export const DEFAULT_SOLO_DB = '.hashquiz/solo.db'
@@ -38,7 +38,10 @@ CREATE TABLE IF NOT EXISTS leads (
   email TEXT NOT NULL CHECK (length(email) <= 254),
   consent INTEGER NOT NULL CHECK (consent = 1),
   deck_id TEXT CHECK (length(deck_id) <= 200),
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  segment TEXT,
+  founders INTEGER NOT NULL DEFAULT 0 CHECK (founders IN (0, 1)),
+  source TEXT
 ) STRICT;
 `
 
@@ -66,7 +69,14 @@ export class SoloStore {
     db.run('PRAGMA journal_mode = WAL')
     db.run('PRAGMA foreign_keys = ON')
     db.run(SCHEMA)
-    db.run('PRAGMA user_version = 1')
+    // Version 2 adds the "Create my quiz" answers to leads; a version 1 database gets the columns here.
+    const leadCols = new Set(db.query<{ name: string }, []>('PRAGMA table_info(leads)').all().map(c => c.name))
+    if (!leadCols.has('segment')) db.run('ALTER TABLE leads ADD COLUMN segment TEXT')
+    if (!leadCols.has('founders')) {
+      db.run('ALTER TABLE leads ADD COLUMN founders INTEGER NOT NULL DEFAULT 0 CHECK (founders IN (0, 1))')
+    }
+    if (!leadCols.has('source')) db.run('ALTER TABLE leads ADD COLUMN source TEXT')
+    db.run('PRAGMA user_version = 2')
     this.insertRunStmt = db.prepare(
       `INSERT INTO solo_runs (id, deck_id, deck_version, pseudo, score, correct_count, question_count, total_time_ms, finished_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -94,7 +104,7 @@ export class SoloStore {
        FROM solo_runs r WHERE r.id = ?`,
     )
     this.leadStmt = db.prepare(
-      'INSERT INTO leads (email, consent, deck_id, created_at) VALUES (?, 1, ?, ?)',
+      'INSERT INTO leads (email, consent, deck_id, created_at, segment, founders, source) VALUES (?, 1, ?, ?, ?, ?, ?)',
     )
     this.insertAll = db.transaction((id: string, run: VerifiedRun, finishedAt: string) => {
       this.insertRunStmt.run(
@@ -142,9 +152,16 @@ export class SoloStore {
   }
 
   /** Throws on a malformed email, a too long email or deck id. Consent is implied by submitting. */
-  insertLead(email: string, deckId: string | null): void {
+  insertLead(email: string, deckId: string | null, details: LeadDetails = {}): void {
     if (!EMAIL_RE.test(email)) throw new Error('invalid email')
-    this.leadStmt.run(email, deckId, new Date().toISOString())
+    this.leadStmt.run(
+      email,
+      deckId,
+      new Date().toISOString(),
+      details.segment ?? null,
+      details.founders === true ? 1 : 0,
+      details.source ?? null,
+    )
   }
 
   close(): void {

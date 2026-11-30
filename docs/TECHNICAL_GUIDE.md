@@ -155,7 +155,7 @@ when the server has a decks folder (`decksDir`):
 | `GET /solo/runs/<runId>` | 200 `RankedRun` · 404 |
 | `GET /solo/count?deck=<id>` | 200 `{ count }` |
 | `GET /solo/rank/<runId>` | 200 `{ rank }` · 404 |
-| `POST /solo/leads` (`{ email, deckId }`) | 204 · 422 |
+| `POST /solo/leads` (`{ email, deckId, segment?, founders?, source? }`) | 204 · 422 |
 
 **Scoring.** `POST /solo/runs` resolves the deck through a `SoloDeckSource` (loader: `collectDecks(decksDir)`,
 no TTL, edits are picked up by the version-mismatch reload), then `verifySoloRun`. The submitted body carries no
@@ -183,7 +183,7 @@ a warning and runs with solo disabled; rooms still start. The tables mirror Supa
 |-------|---------|
 | `solo_runs` | `id` (text), `deck_id`, `deck_version`, `room_id` (null), `pseudo` (1–24), `score`, `correct_count`, `question_count`, `total_time_ms`, `finished_at` (ISO UTC, ms) |
 | `solo_answers` | `run_id`, `position`, `deck_index`, `choices` (JSON text), `is_correct`, `answer_time_ms`, `points` |
-| `leads` | `email` (≤ 254), `consent` (always 1), `deck_id` (≤ 200), `created_at` |
+| `leads` | `email` (≤ 254), `consent` (always 1), `deck_id` (≤ 200), `created_at`, `segment`, `founders` (0/1), `source` (added on open to a version 1 database) |
 
 A run and its answers are written in one transaction. Top and rank use the same predicate as `solo_rank`
 (`compareRuns` order: score desc, total time asc, finished at asc).
@@ -351,7 +351,7 @@ Supabase backend (`@hashquiz/backend-supabase`); the local backend mirrors these
 | `solo_runs` | One finished run: `deck_id` (manifest id: path relative to the decks folder, from `collectDecks`), `deck_version` (content hash, informational), `pseudo` (1–24 chars), `score`, `correct_count`, `question_count`, `total_time_ms`, `finished_at`, nullable `room_id` (future async rooms) | select |
 | `solo_answers` | One row per served question: `run_id`, `position`, `deck_index`, `choices` (original choice indices), `is_correct`, `answer_time_ms`, `points` | select |
 | `solo_settings` | Single row, `scoring_mode` = `browser` (default) or `edge` | select |
-| `leads` | HashQuiz interest form: `email` (≤ 254 chars), `consent` (must be true), `deck_id` (≤ 200 chars), `created_at` | insert only (never readable; insert without `return=representation`) |
+| `leads` | "Create my quiz" form: `email` (≤ 254 chars), `consent` (must be true), `deck_id` (≤ 200 chars, null from the gallery), `segment` (`LEAD_SEGMENTS`), `founders`, `source` (`LEAD_SOURCES`: `solo-end`, `gallery`, `podium`), `created_at` | insert only (never readable; insert without `return=representation`) |
 
 Leaderboard index: `(deck_id, score desc, total_time_ms, finished_at)`. `solo_runs` is in the
 `supabase_realtime` publication so leaderboards receive new runs as inserts.

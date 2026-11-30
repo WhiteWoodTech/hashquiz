@@ -88,7 +88,8 @@ plugin: Supabase (Postgres tables + Realtime) or the local `hashquiz dev` server
 | Supabase deploy command | ✅ | `hashquiz supabase deploy` (link, db push, function deploy, site URL secret); the npm package ships the Supabase project |
 | Run persistence | ✅ | `solo_runs` + `solo_answers`, written once at the end of the run; abandoned runs are not stored |
 | Scoring mode | ✅ | Runtime config `soloScoring` (`HASHQUIZ_SOLO_SCORING` / `VITE_SOLO_SCORING`): `browser` (default, `submit_solo_run` RPC) or `edge` (`solo-submit` Edge Function rescoring) |
-| HashQuiz interest form | ✅ | Optional email + consent on the end screen, stored in insert-only `leads` |
+| "Create my quiz" form | ✅ | Email, segment (tech / non-tech trainer, training org, company, teacher), optional founders offer and consent, on the end screen and behind a "Créer mon quiz" card first in the solo gallery; stored with its source in insert-only `leads` |
+| "Create my quiz" on the live podium | ⬜ | Same form on the player podium of a hosted game (`source: podium`) |
 | Runtime solo decks | ✅ | The player reads the same `decks.json` as the host (written by `hashquiz build`); `deckVersion` and `deckInfo` shared in `@hashquiz/core/decks` |
 | Home-page solo list | ✅ | « Ou jouez en solo » under the join form lists the solo decks |
 | Async room | ⬜ | End date, private code, shared persisted leaderboard (reuses the solo storage) |

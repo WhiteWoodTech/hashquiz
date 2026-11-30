@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import {
   SoloSession,
-  type LivePlayer, type Outcome, type QuestionPublic, type RankedRun, type SoloBackend, type SoloLivePort,
+  type LeadDetails, type LivePlayer, type Outcome, type QuestionPublic, type RankedRun, type SoloBackend, type SoloLivePort,
   type SoloResult,
 } from '@hashquiz/core'
 import type { LoadedDeck } from '@hashquiz/core/decks'
@@ -302,11 +302,11 @@ export const useSoloStore = defineStore('solo', () => {
     phase.value = 'unavailable'
   }
 
-  async function submitLead(email: string): Promise<Outcome<void>> {
+  /** From the end screen the lead carries the deck; from the gallery card there is none. */
+  async function submitLead(email: string, details: LeadDetails = {}): Promise<Outcome<void>> {
     const api = deps?.backend?.api
-    const id = deck.value?.id
-    if (!api || !id) return { ok: false, error: 'unavailable' }
-    return api.submitLead(email, id)
+    if (!api) return { ok: false, error: 'unavailable' }
+    return api.submitLead(email, deck.value?.id ?? null, details)
   }
 
   return {

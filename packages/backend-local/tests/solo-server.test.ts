@@ -199,6 +199,16 @@ describe('createSoloHttpHandler', () => {
     expect(long.status).toBe(422)
   })
 
+  test('leads: segment, founders and source are optional and validated', async () => {
+    const { handle } = setup()
+    const lead = (extra: Record<string, unknown>) =>
+      call(handle, post('/solo/leads', JSON.stringify({ email: 'a@b.co', deckId: null, ...extra })))
+    expect((await lead({ segment: 'company', founders: true, source: 'gallery' })).status).toBe(204)
+    expect((await lead({ segment: 'astronaut' })).status).toBe(422)
+    expect((await lead({ founders: 'yes' })).status).toBe(422)
+    expect((await lead({ source: 'elsewhere' })).status).toBe(422)
+  })
+
   test('CORS headers on every solo response; OPTIONS is 204', async () => {
     const { handle } = setup()
     const responses = [

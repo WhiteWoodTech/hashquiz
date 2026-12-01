@@ -87,11 +87,14 @@ See [references/plan-template.md](references/plan-template.md) for the plan docu
 
 ## Validation
 
-After generating a quiz, validate with:
+After generating a quiz, validate the format, then check for answer tells:
 
 ```bash
 bun run packages/server/src/cli.ts check decks/<slug>/index.hashquiz.md
+bun <this skill's folder>/scripts/check-answer-tells.ts decks/<slug>/index.hashquiz.md
 ```
+
+The second command must print no `✗` and no `⚠` line. See [No-Tell Rule](#no-tell-rule-the-correct-answer-must-not-stand-out).
 
 ## Key Rules
 
@@ -104,14 +107,37 @@ bun run packages/server/src/cli.ts check decks/<slug>/index.hashquiz.md
 6. **`max-questions` and `max-time` are mutually exclusive** in quiz frontmatter
 7. **Explanations are mandatory** — every question must have a blockquote explanation
 8. **Timer values** should match difficulty: 15-20s easy, 20-25s medium, 25-35s hard
-9. **Choices must look visually identical** (same formatting, length, grammar) so the correct
-   answer doesn't stand out. See [Visual Homogeneity Rule](#visual-homogeneity-rule) below.
+9. **The correct answer must not stand out**: same formatting, length, grammar and level of detail
+   as the distractors, and correct positions spread across A to D. See
+   [No-Tell Rule](#no-tell-rule-the-correct-answer-must-not-stand-out) below.
 
-## Visual Homogeneity Rule
+## No-Tell Rule: the correct answer must not stand out
 
-**Choices must look visually identical so the correct answer doesn't give itself away.** A common
-generation mistake is to elaborate only on the correct option (extra detail, parenthetical hint,
-bold emphasis…) while the distractors stay plain. Players spot the asymmetry, not the truth.
+**A player who skims the four choices without knowing the topic must not be able to guess.** The most
+common generation mistake is to write the correct answer first, carefully and completely (acronym
+expanded, figure explained, nuance added), then to dash off three short distractors. The correct
+answer ends up the longest, most precise choice, almost always in position B or C. Players spot the
+asymmetry, not the truth.
+
+### How to write the choices
+
+1. **Write the four choices as a set, not the answer plus three fillers.** Pick one sentence pattern
+   (noun phrase, verb + object, figure + unit...) and use it for all four.
+2. **Write the distractors at the same level of detail as the answer.** If the answer is specific
+   (a name, a figure, a mechanism), each distractor is just as specific and plausible: a real
+   neighbouring concept, a common misconception, a near-miss figure.
+3. **Trim the answer down to the distractors' length** rather than padding the distractors. Anything
+   that explains, justifies or nuances the answer goes in the `>` explanation.
+4. **Never expand an acronym or add a definition only in the answer.** Either every choice is a bare
+   acronym (`CIBA`, `SAML`, `LDAP`, `OIDC`) or every choice is expanded.
+5. **Same punctuation everywhere**: no colon, parenthesis, dash or "because" clause that only the
+   answer has.
+6. **Spread the correct positions**: over a deck, each of A, B, C and D holds the correct answer about
+   a quarter of the time. Decide the position before writing, and avoid long runs on one letter.
+7. **For figures, use the same unit and format** in every choice (`300 à 600 ms`, `1 500 à 2 000 ms`,
+   `10 à 50 ms`), and keep the true value away from the middle of the range.
+8. **The answer is the longest choice in about 1 question out of 4**, like any other choice. In a
+   multiple-choice question, the lone distractor must not be the odd one out either.
 
 ### Anti-patterns to avoid
 
@@ -122,6 +148,10 @@ bold emphasis…) while the distractors stay plain. Players spot the asymmetry, 
 | Only the correct answer has `(parentheses)` with extra context | `- [x] Reasoning (raisonnement étendu interne)` vs `- [ ] Generative` | Parenthesise all 4 or none |
 | Only the correct answer uses `` `backticks` `` | `- [x]` `roles/cloudsql.client` ` vs `- [ ] Owner role` | Backtick all 4 or none |
 | Correct answer is noticeably longer or shorter | `- [x] A full sentence explaining…` vs three 2-word distractors | Match the verbosity across choices |
+| Only the correct answer expands an acronym | `- [x] CIBA (Client-Initiated Backchannel Authentication)` vs `- [ ] SAML` | Bare acronyms everywhere; expand in the explanation |
+| Only the correct answer explains itself | `- [x] Le danger progressif : tout va bien, la vigilance baisse` vs `- [ ] Le froid` | Same structure and detail in all 4 |
+| Only the correct answer is precise | `- [x] Le LLM retrouve mal une info au milieu d'un long contexte` vs `- [ ] Un bug` | Make each distractor a precise, plausible claim |
+| Correct answer always in B or C | 14 of 20 answers in position B | About 5 per position over 20 questions |
 | Correct answer has trailing punctuation when others don't | `- [x] HyperText Markup Language.` | Drop the period everywhere |
 | Different capitalisation / case style on the correct one | `- [x] OAuth 2.1` vs `- [ ] saml` | Apply the same style to every choice |
 | Correct answer is the only one starting with a verb / proper noun | `- [x] Apply patches automatically` vs three short noun phrases | Rephrase so all 4 start the same way |
@@ -129,12 +159,23 @@ bold emphasis…) while the distractors stay plain. Players spot the asymmetry, 
 ### Checklist before committing a question
 
 - [ ] All 4 choices use the **same markdown formatting** (bold/italic/code spans on all or none)
-- [ ] All 4 choices have **similar length** (within ~30%)
+- [ ] All 4 choices have **similar length** (the answer at most ~20% longer than the longest distractor)
+- [ ] Acronyms, definitions and justifications appear in **all choices or none**
+- [ ] Each distractor is as **specific and plausible** as the answer
 - [ ] All 4 choices follow the **same grammatical pattern** (same starter, same tense, same punctuation)
 - [ ] Move any extra context (definitions, parenthetical hints) from the choice **into the `>` explanation block**
 
 The right place to give pedagogical context is the explanation that appears AFTER reveal — not the
 choice itself.
+
+### Automated check
+
+[`scripts/check-answer-tells.ts`](scripts/check-answer-tells.ts) runs with Bun and needs no install.
+For each question it flags a choice count other than 4, a correct answer more than 20% longer (or
+shorter) than the distractors, and formatting or punctuation (bold, italic, code, parentheses, colon)
+that only correct answers use. For the whole deck it warns when the correct answer is the longest in
+more than 40% of the questions, or when more than 40% of the single-choice answers sit in one position.
+Fix every `✗` and `⚠`, then run it again.
 
 ## Choice Count Rule
 
@@ -157,8 +198,8 @@ one distractor). Use `sélectionnez 2` or `sélectionnez 3` — never `sélectio
 
 ### Validation
 
-The CLI `check` command does **not** enforce this rule (the parser only requires ≥2 choices). You must
-verify manually or with a one-liner:
+The CLI `check` command does **not** enforce this rule (the parser only requires ≥2 choices). The
+[answer-tells script](#automated-check) checks it, or use this one-liner:
 
 ```bash
 awk '/^##[^#]/ { if (q) print q ": " n; q=$0; n=0 } /^- \[[ x]\]/ { n++ } END { if (q) print q ": " n }' \

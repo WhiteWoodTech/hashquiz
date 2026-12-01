@@ -64,9 +64,10 @@ theme: dark
 ```
 
 > **Authoring rules** — every question must have **exactly 4 choices** (the player UI is a 2×2 grid).
-> All 4 choices must look **visually identical** (same markdown formatting, length and grammar) so
-> the correct answer doesn't stand out. The parser only enforces ≥2; respect both conventions when
-> writing or generating decks. See the `building-hashquiz-decks` skill for details.
+> All 4 choices must look **visually identical** (same markdown formatting, length, grammar and level of
+> detail) and correct positions must spread across A to D, so the correct answer doesn't stand out.
+> The parser only enforces ≥2; respect both conventions when writing or generating decks. See the
+> `building-hashquiz-decks` skill and its `scripts/check-answer-tells.ts` check.
 
 ### `@hashquiz/core`
 

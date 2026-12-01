@@ -87,7 +87,7 @@ Each question block contains:
 | **Exact choice count** | **Each question MUST have exactly 4 choices** | **Authoring convention (UI is 2×2 grid)** |
 | At least one distractor | Each question keeps **≥1 wrong choice** (so ≤3 correct out of 4) | Authoring convention |
 | Multi-select phrasing | If the question says "select N" / "sélectionnez N", then `N < 4` | Authoring convention |
-| **Visual homogeneity** | All 4 choices use the **same markdown formatting, length and grammar** — the correct answer must not stand out | Authoring convention |
+| **No answer tell** | All 4 choices share the **same formatting, length, grammar and level of detail** (no acronym expanded or explained only in the answer); correct positions spread across A–D | Authoring convention, `scripts/check-answer-tells.ts` |
 
 The "exact choice count" rule is **not** enforced by the parser — verify manually before committing:
 
@@ -96,7 +96,12 @@ awk '/^##[^#]/ { if (q) print q ": " n; q=$0; n=0 } /^- \[[ x]\]/ { n++ } END { 
   <file> | grep -v ": 4$"
 ```
 
-Empty output means every question has exactly 4 choices.
+Empty output means every question has exactly 4 choices. The skill's answer-tells script checks the choice
+count too, along with length, formatting and position tells:
+
+```bash
+bun <skill folder>/scripts/check-answer-tells.ts <file>
+```
 
 ## Choice IDs
 

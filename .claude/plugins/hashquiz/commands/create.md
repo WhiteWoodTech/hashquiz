@@ -62,14 +62,17 @@ tags: [{tag1}, {tag2}]
 
 1. **Exactly match the `.hashquiz.md` format** — frontmatter, `##` heading, GFM task list, blockquote
 2. **Every question MUST have an explanation** in a blockquote (`> ...`)
-3. **Minimum 2 choices**, typically 4 for single-choice
+3. **Exactly 4 choices** per question (the player UI is a 2×2 grid)
 4. **At least 1 correct answer** per question
-5. **For `multiple` type**: have 2-3 correct answers out of 4-5 options
+5. **For `multiple` type**: have 2-3 correct answers out of 4 options
 6. **Explanations should be educational** — explain WHY the correct answer is right and why others are wrong
 7. **Avoid ambiguous wording** — questions should have clear, defensible correct answers
 8. **Match the language** defined in the quiz frontmatter for all content
 9. **Use bold** (`**...**`) in explanations to highlight key terms
 10. **Distractors should be plausible** — avoid obviously wrong answers
+11. **The correct answer must not stand out** — same length, structure, punctuation and level of detail
+    as the distractors; never expand an acronym or justify only in the answer (put it in the explanation);
+    spread correct positions across A to D. See the skill's No-Tell Rule.
 
 ### Separator Rules
 
@@ -84,9 +87,10 @@ After writing the file, run the validation command:
 
 ```bash
 bun run packages/server/src/cli.ts check decks/<slug>/index.hashquiz.md
+bun .claude/plugins/hashquiz/skills/building-hashquiz-decks/scripts/check-answer-tells.ts decks/<slug>/index.hashquiz.md
 ```
 
-If validation fails, fix the issues and re-validate.
+If validation fails or the second command prints a `✗` or `⚠` line, fix the issues and re-validate.
 
 ### Step 5 — Summary
 

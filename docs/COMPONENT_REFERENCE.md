@@ -58,8 +58,8 @@ no props. Geometry (`hourglassHalfWidth`, `hourglassSlots`) lives in `fx/layout.
 
 The HashQuiz wordmark. By default fixed top left, grey and discreet (`--hq-text-muted`, opacity 0.7, like the host
 fullscreen button): host lobby. `centered` renders a large accent wordmark in the page flow (host deck pages).
-`inline` renders it in the flow, full colour, sized by its container: the player header (`AppHeader.vue`, a fixed
-bar whose logo links to the player home).
+`inline` renders it in the flow, full colour, sized by its container: the player header and footer (`AppHeader.vue`,
+`AppFooter.vue`, centered logos linking to the player home).
 
 ### FxLobby
 

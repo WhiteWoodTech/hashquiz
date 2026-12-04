@@ -83,9 +83,10 @@ hidden when the browser does not support the Fullscreen API.
 PlayerPhase: 'join' → 'lobby' → 'question' → 'podium' (→ 'lobby' on game_reset)
 ```
 
-Every player screen sits under a fixed header (`AppHeader`) whose HashQuiz logo links to the home `/` (in-app; no
-effect during a hosted game, already on `/`). The home and the solo screens end with a footer: « Made with ❤️ and
-HashQuiz » (link to hashquiz.dev) and a GitHub icon.
+Every player screen starts with a centered HashQuiz logo (`AppHeader`, in the page flow so it scrolls away and leaves
+the screen to the question) that links to the home `/` (in-app; no effect during a hosted game, already on `/`). The
+home and the solo screens end with a footer (`AppFooter`): the logo (same link), then a muted line « Made with ♥ and
+HashQuiz » (link to hashquiz.dev) and a GitHub icon, lighter on hover.
 
 ### Screen Transitions
 

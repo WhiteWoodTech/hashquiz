@@ -6,7 +6,7 @@ Import from the package barrel:
 
 ```typescript
 import {
-  BrandLogo, FxBackdrop, FxCountdown, FxHourglass, FxLobby, FxReveal, FxVerdict, FxPodium,
+  BrandLogo, FxBackdrop, FxCountdown, FxHourglass, FxLobby, FxReveal, FxVerdict, FxPodium, FxFireworks,
   AnswerButton, PlayerList, Podium, QrCode, DifficultyBar, QuizInfoPanel,
 } from '@hashquiz/ui'
 ```
@@ -57,8 +57,9 @@ no props. Geometry (`hourglassHalfWidth`, `hourglassSlots`) lives in `fx/layout.
 ### BrandLogo
 
 The HashQuiz wordmark. By default fixed top left, grey and discreet (`--hq-text-muted`, opacity 0.7, like the host
-fullscreen button): mounted once in the player `App.vue` and in the host lobby. `centered` renders a large accent
-wordmark in the page flow (host deck pages).
+fullscreen button): host lobby. `centered` renders a large accent wordmark in the page flow (host deck pages).
+`inline` renders it in the flow, full colour, sized by its container: the player header (`AppHeader.vue`, a fixed
+bar whose logo links to the player home).
 
 ### FxLobby
 
@@ -129,6 +130,17 @@ popping above the podium every 0.8–1.6 s (at most 250 live sparks). No firewor
 
 ```vue
 <FxPodium :podium="game.podium" :highlight-id="game.playerId" />
+```
+
+### FxFireworks
+
+The podium's fireworks without the podium (solo end screen): a full-size `--hq-accent` burst in the upper third, then
+smaller ones every 0.8–1.6 s until `duration` seconds (default 10). Fixed full-viewport canvas at `z-index: -1`, so it
+sits behind the content of the enclosing stacking context (the player `.app`). Burst logic shared with `FxPodium` in
+`fx/fireworks.ts`. Nothing is drawn with reduced motion.
+
+```vue
+<FxFireworks />
 ```
 
 ---
@@ -204,7 +216,7 @@ Displays a grid of player name chips. Used in the host lobby.
 <PlayerList :players="game.players" />
 ```
 
-Shows "Waiting for players…" when the list is empty. Each chip displays the first letter of the pseudo as an avatar.
+Shows « En attente de joueurs… » when the list is empty. Each chip displays the first letter of the pseudo as an avatar.
 
 ---
 

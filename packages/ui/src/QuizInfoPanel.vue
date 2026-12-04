@@ -2,10 +2,10 @@
   <div :class="['qip', { 'qip--compact': compact }]">
     <div v-if="quizInfo.oneShoot !== undefined || quizInfo.randomDraw !== undefined" class="qip__labels">
       <span v-if="quizInfo.oneShoot !== undefined" class="qip__badge">
-        {{ quizInfo.oneShoot ? '⚡ One shot' : '✏️ Editable answers' }}
+        {{ quizInfo.oneShoot ? '⚡ Réponse unique' : '✏️ Réponses modifiables' }}
       </span>
       <span v-if="quizInfo.randomDraw !== undefined" class="qip__label">
-        {{ quizInfo.randomDraw ? '🎲 Random draw' : '📋 Fixed list' }}
+        {{ quizInfo.randomDraw ? '🎲 Tirage aléatoire' : '📋 Liste fixe' }}
       </span>
     </div>
 
@@ -14,7 +14,7 @@
       <span
         v-if="quizInfo.targetDifficulty"
         :class="['qip__target-badge', `qip__target-badge--${quizInfo.targetDifficulty}`]"
-      >🎯 {{ quizInfo.targetDifficulty.toUpperCase() }}</span>
+      >🎯 {{ DIFFICULTY_LABELS[quizInfo.targetDifficulty] }}</span>
     </div>
 
     <div class="qip__content">
@@ -37,11 +37,11 @@
       </div>
       <div v-if="playCount !== undefined" class="qip__metric">
         <strong>{{ playCount }}</strong>
-        <span>plays</span>
+        <span>parties</span>
       </div>
       <div v-if="playerCount !== undefined" class="qip__metric">
         <strong>{{ playerCount }}</strong>
-        <span>players</span>
+        <span>joueurs</span>
       </div>
     </div>
 
@@ -62,6 +62,12 @@ const props = defineProps<{
   /** Smaller type and spacing (phones, deck grid). */
   compact?: boolean
 }>()
+
+const DIFFICULTY_LABELS: Record<NonNullable<QuizInfo['targetDifficulty']>, string> = {
+  easy: 'FACILE',
+  medium: 'MOYEN',
+  hard: 'DIFFICILE',
+}
 
 /** Deck size, shown as "10/40" when a game plays only part of the deck. */
 const drawnFrom = computed(() => {

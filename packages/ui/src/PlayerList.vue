@@ -5,7 +5,7 @@
       <span>{{ p.pseudo }}</span>
     </div>
     <div v-if="players.length === 0" class="hq-players__empty">
-      Waiting for players…
+      En attente de joueurs…
     </div>
   </div>
 </template>

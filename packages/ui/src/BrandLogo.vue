@@ -1,6 +1,6 @@
 <template>
   <svg
-    :class="['hq-logo', { 'hq-logo--center': centered }]"
+    :class="['hq-logo', { 'hq-logo--center': centered, 'hq-logo--inline': inline }]"
     viewBox="0 0 1952 832"
     role="img"
     aria-label="HashQuiz"
@@ -15,8 +15,9 @@
 /**
  * HashQuiz logo ("#uiz.": the hash merged with the q). Source artwork: docs/brand/.
  * Corner (default): fixed top left, discreet like the fullscreen button.
+ * Inline: in the flow, full colour, sized by its container (e.g. a header link).
  */
-defineProps<{ centered?: boolean }>()
+defineProps<{ centered?: boolean; inline?: boolean }>()
 </script>
 
 <style scoped>
@@ -40,6 +41,13 @@ defineProps<{ centered?: boolean }>()
   color: var(--hq-text);
   opacity: 1;
   pointer-events: auto;
+}
+.hq-logo--inline {
+  position: static;
+  display: block;
+  height: 100%;
+  color: var(--hq-text);
+  opacity: 1;
 }
 .hq-logo__hash-back { fill: var(--hq-brand-violet); }
 .hq-logo__hash-front { fill: var(--hq-brand-purple); }

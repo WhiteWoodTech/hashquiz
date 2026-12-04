@@ -8,7 +8,7 @@
     <!-- Waiting section -->
     <div class="lobby__wait">
       <FxHourglass class="lobby__icon" />
-      <h2>Waiting for the host…</h2>
+      <h2>En attente de l’animateur…</h2>
     </div>
 
     <!-- Room constellation: the player is the first, highlighted dot -->

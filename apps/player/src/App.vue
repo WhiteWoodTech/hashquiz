@@ -1,33 +1,38 @@
 <template>
   <FxBackdrop />
-  <BrandLogo />
+  <AppHeader />
   <div class="app">
-    <template v-if="soloDeckId !== null">
-      <SoloQuestionView v-if="solo.phase === 'question' || solo.phase === 'revealed'" />
-      <SoloEndView      v-else-if="solo.phase === 'end'" />
-      <SoloIntroView    v-else-if="soloReady" :key="soloDeckId" />
-    </template>
-    <template v-else>
-      <Transition name="status">
-        <p
-          v-if="game.phase !== 'join' && game.status !== 'connected'"
-          class="status-banner"
-          :class="`status-banner--${game.status}`"
-        >
-          {{ statusLabel }}
-        </p>
-      </Transition>
-      <JoinView     v-if="game.phase === 'join'"      />
-      <LobbyView    v-else-if="game.phase === 'lobby'"     />
-      <QuestionView v-else-if="game.phase === 'question'"  />
-      <PodiumView   v-else-if="game.phase === 'podium'"    />
-    </template>
+    <main class="app__main">
+      <template v-if="soloDeckId !== null">
+        <SoloQuestionView v-if="solo.phase === 'question' || solo.phase === 'revealed'" />
+        <SoloEndView      v-else-if="solo.phase === 'end'" />
+        <SoloIntroView    v-else-if="soloReady" :key="soloDeckId" />
+      </template>
+      <template v-else>
+        <Transition name="status">
+          <p
+            v-if="game.phase !== 'join' && game.status !== 'connected'"
+            class="status-banner"
+            :class="`status-banner--${game.status}`"
+          >
+            {{ statusLabel }}
+          </p>
+        </Transition>
+        <JoinView     v-if="game.phase === 'join'"      />
+        <LobbyView    v-else-if="game.phase === 'lobby'"     />
+        <QuestionView v-else-if="game.phase === 'question'"  />
+        <PodiumView   v-else-if="game.phase === 'podium'"    />
+      </template>
+    </main>
+    <AppFooter v-if="soloDeckId !== null || game.phase === 'join'" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
-import { BrandLogo, FxBackdrop } from '@hashquiz/ui'
+import { FxBackdrop } from '@hashquiz/ui'
+import AppHeader from './components/AppHeader.vue'
+import AppFooter from './components/AppFooter.vue'
 import { useGameStore } from './stores/game'
 import { useSoloStore } from './stores/solo'
 import { loadSoloDeps } from './solo/load-deps'
@@ -112,10 +117,16 @@ const statusLabel = computed(() => {
 </script>
 
 <style>
-.app { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; max-width: 480px; margin: 0 auto; padding: 2.5rem 1.25rem 1.25rem; }
+:root { --app-header-h: 3.25rem; }
+.app {
+  position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; max-width: 480px; margin: 0 auto;
+  padding: calc(var(--app-header-h) + 1rem) 1.25rem 1.25rem;
+  display: flex; flex-direction: column;
+}
+.app__main { flex: 1 0 auto; }
 
 .status-banner {
-  position: sticky; top: 0; z-index: 10;
+  position: sticky; top: var(--app-header-h); z-index: 10;
   margin: 0 -1.25rem 0.75rem;
   padding: 0.4rem 1rem;
   text-align: center;

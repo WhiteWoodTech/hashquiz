@@ -23,14 +23,14 @@
     >
       <!-- FxVerdict draws the check / cross; screen readers get the verdict as text. -->
       <FxVerdict class="hq-result__fx" :correct="isCorrect" :delta="game.lastDelta" :answered="game.answered" />
-      <span class="hq-sr-only">{{ isCorrect ? 'Correct' : 'Wrong' }}</span>
+      <span class="hq-sr-only">{{ isCorrect ? 'Bonne réponse' : game.answered ? 'Mauvaise réponse' : 'Temps écoulé' }}</span>
       <div class="hq-result__line">
         <span class="hq-result__score">{{ game.totalScore }} <small>pts</small></span>
         <span v-if="game.rank !== null" class="hq-result__rank hq-label">{{ ordinalFr(game.rank) }} / {{ game.playerTotal }}</span>
       </div>
       <span class="hq-result__delta">{{ shownDelta > 0 ? '+' + shownDelta : '+0' }} pts</span>
-      <span v-if="game.answered" class="hq-result__info">Answered in {{ Math.round(game.answerTimeMs / 1000) }}s / {{ game.question.timer }}s</span>
-      <span v-else class="hq-result__info">No answer submitted</span>
+      <span v-if="game.answered" class="hq-result__info">Répondu en {{ Math.round(game.answerTimeMs / 1000) }} s / {{ game.question.timer }} s</span>
+      <span v-else class="hq-result__info">Pas de réponse</span>
     </div>
 
     <!-- Question meta: tags left, difficulty dot right -->

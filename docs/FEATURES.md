@@ -91,7 +91,7 @@ plugin: Supabase (Postgres tables + Realtime) or the local `hashquiz dev` server
 | "Create my quiz" form | ✅ | Email, segment (tech / non-tech trainer, training org, company, teacher, speaker, workshop host, other), consent (the founders offer checkbox was dropped from the form; the API still accepts `founders`), behind the same "Créer mes quiz en ligne" card first in the solo gallery and on the end screen, which also shows a « Coder et héberger mes propres quiz » card with a GitHub star button; stored with its source in insert-only `leads` |
 | "Create my quiz" on the live podium | ⬜ | Same form on the player podium of a hosted game (`source: podium`) |
 | Runtime solo decks | ✅ | The player reads the same `decks.json` as the host (written by `hashquiz build`); `deckVersion` and `deckInfo` shared in `@hashquiz/core/decks` |
-| Home-page solo list | ✅ | « Ou jouez en solo » under the join form lists the solo decks |
+| Home-page solo list | ✅ | « Jouer en solo » (default) / « Rejoindre un salon » toggle; the solo view lists the solo decks, the room view explains host and players and links to the host app (« Créer un salon ») |
 | Async room | ⬜ | End date, private code, shared persisted leaderboard (reuses the solo storage) |
 
 ---

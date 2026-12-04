@@ -8,7 +8,7 @@
     @click="open = true"
   >
     <span class="create-card__badge">Bientôt</span>
-    <span class="create-card__title">Créer mon quiz</span>
+    <span class="create-card__title">Créer mes quiz en ligne</span>
     <span class="create-card__skeleton" aria-hidden="true"><i /><i /><i /></span>
   </button>
 </template>

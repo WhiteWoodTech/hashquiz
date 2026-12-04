@@ -1,4 +1,4 @@
-import type { BrowsableDeck } from '@hashquiz/core/decks'
+import { tagSlug, type BrowsableDeck } from '@hashquiz/core/decks'
 
 // deckInfo lives in @hashquiz/core so the player solo screens use the same card data.
 export { deckInfo, type BrowsableDeck } from '@hashquiz/core/decks'
@@ -22,20 +22,39 @@ export function decksForTag<D extends BrowsableDeck>(decks: D[], tag: string): D
   return decks.filter((d) => d.quiz.meta.tags.includes(tag))
 }
 
-export type DeckRoute = { kind: 'list' } | { kind: 'tag'; tag: string }
+export type DeckRoute = { kind: 'list' } | { kind: 'tag'; slug: string }
 
-/** Hash route: `#/tag/<tag>` is a tag page, anything else the full list. */
-export function parseDeckHash(hash: string): DeckRoute {
-  const m = /^#\/tag\/(.+)$/.exec(hash)
-  if (!m) return { kind: 'list' }
+const decodeSegment = (s: string): string | null => {
   try {
-    return { kind: 'tag', tag: decodeURIComponent(m[1]!) }
+    return decodeURIComponent(s)
   } catch {
-    return { kind: 'list' }
+    return null
   }
 }
 
-export const tagHash = (tag: string): string => `#/tag/${encodeURIComponent(tag)}`
+/** Path of a tag page under the host base: `/host/tag/<tagSlug>` (`tagSlug` in @hashquiz/core, as the catalogue). */
+export const tagPath = (tag: string, base = '/host/'): string => `${base.replace(/\/*$/, '/')}tag/${tagSlug(tag)}`
+
+/** History route: `<base>tag/<slug>` (trailing slash allowed) is a tag page, anything else the full list. */
+export function parseDeckPath(pathname: string, base = '/host/'): DeckRoute {
+  const prefix = `${base.replace(/\/*$/, '/')}tag/`
+  if (!pathname.startsWith(prefix)) return { kind: 'list' }
+  const slug = decodeSegment(pathname.slice(prefix.length).replace(/\/$/, ''))
+  return slug && !slug.includes('/') ? { kind: 'tag', slug } : { kind: 'list' }
+}
+
+/** The tag of `decks` whose slug is `slug` (first match), or undefined. */
+export function tagForSlug(decks: BrowsableDeck[], slug: string): string | undefined {
+  for (const d of decks) for (const tag of d.quiz.meta.tags) if (decodeSegment(tagSlug(tag)) === slug) return tag
+  return undefined
+}
+
+/** Path replacing a legacy `#/tag/<tag>` link (tag pages lived on the hash before), or null for any other hash. */
+export function legacyTagPath(hash: string, base = '/host/'): string | null {
+  const m = /^#\/tag\/(.+)$/.exec(hash)
+  const tag = m ? decodeSegment(m[1]!) : null
+  return tag ? tagPath(tag, base) : null
+}
 
 /** Player-app link to the solo run of a deck: `<base>/solo/<slug>` (same format as the player `soloPath`). */
 export const soloUrl = (slug: string, playerBase: string): string =>

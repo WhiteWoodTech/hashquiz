@@ -113,6 +113,8 @@ Deployment settings (domains, Vercel variables, Search Console) and the static s
 
 ## Completed
 
+- [x] Indexable host tag pages: `/host/tag/<slug>` instead of `#/tag/<tag>`, static page per tag written by
+      `hashquiz build` (indexable with `HASHQUIZ_INDEXABLE=true`, `Allow: /host/tag/`), generated `sitemap.xml`
 - [x] SEO phase 1 and public quiz catalogue (`hashquiz@1.0.0-beta.7`): meta tags, manifest, OG image, `noindex`
       on the host, `robots.txt`, `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE` / `HASHQUIZ_CATALOG`,
       `--public`, `/quiz/` pages with JSON-LD, `404.html` and `sitemap.xml` (#55, #57)

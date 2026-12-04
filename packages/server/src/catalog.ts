@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseQuizFile, type Quiz } from '@hashquiz/parser'
-import { deckSlug, deckSlugs } from '@hashquiz/core/decks'
+import { deckSlug, deckSlugs, tagSlug } from '@hashquiz/core/decks'
 import type { SeoSettings } from './seo'
 
 /**
@@ -74,13 +74,7 @@ export function catalogEnabled(env: Record<string, string | undefined>): boolean
   return ['1', 'true', 'yes'].includes((env.HASHQUIZ_CATALOG ?? '').trim().toLowerCase())
 }
 
-const slugify = (s: string): string =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-
-export { deckSlug }
-
-/** URL-safe slug of a tag: `Gen AI` → `gen-ai`; a tag with no ASCII letter or digit is percent-encoded. */
-export const tagSlug = (tag: string): string => slugify(tag) || encodeURIComponent(tag.toLowerCase())
+export { deckSlug, tagSlug }
 
 /** Parses the manifest into catalogue decks with unique slugs, sorted by title. */
 export function catalogDecks(entries: { id: string; content: string }[]): CatalogDeck[] {
@@ -224,9 +218,28 @@ function quizLd(ctx: Ctx, d: CatalogDeck, path: string): unknown {
   }
 }
 
+const tagDescription = (lang: Lang, label: string, tagged: CatalogDeck[]): string =>
+  `${TEXT[lang].tag(label)} : ${tagged.map((d) => d.quiz.meta.title || d.id).join(', ')}`
+
+/** Groups decks by tag slug; the label is the first spelling met. */
+function decksByTag<D extends { quiz: Quiz }>(decks: D[]): Map<string, { label: string; decks: D[] }> {
+  const byTag = new Map<string, { label: string; decks: D[] }>()
+  for (const d of decks) {
+    for (const tag of new Set(d.quiz.meta.tags)) {
+      const key = tagSlug(tag)
+      const entry = byTag.get(key) ?? { label: tag, decks: [] }
+      entry.decks.push(d)
+      byTag.set(key, entry)
+    }
+  }
+  return byTag
+}
+
+const langOf = (seo: SeoSettings): Lang => (seo.lang?.toLowerCase().startsWith('fr') ? 'fr' : 'en')
+
 /** Every catalogue file for the given decks. */
 export function renderCatalog(decks: CatalogDeck[], seo: SeoSettings): CatalogFile[] {
-  const lang: Lang = seo.lang?.toLowerCase().startsWith('fr') ? 'fr' : 'en'
+  const lang = langOf(seo)
   const ctx: Ctx = { lang, langTag: seo.lang ?? 'en', ...(seo.siteUrl && { siteUrl: seo.siteUrl }) }
   const t = TEXT[lang]
   const files: CatalogFile[] = []
@@ -281,16 +294,7 @@ export function renderCatalog(decks: CatalogDeck[], seo: SeoSettings): CatalogFi
   }
 
   // Tags
-  const byTag = new Map<string, { label: string; decks: CatalogDeck[] }>()
-  for (const d of decks) {
-    for (const tag of new Set(d.quiz.meta.tags)) {
-      const key = tagSlug(tag)
-      const entry = byTag.get(key) ?? { label: tag, decks: [] }
-      entry.decks.push(d)
-      byTag.set(key, entry)
-    }
-  }
-  for (const [key, { label, decks: tagged }] of byTag) {
+  for (const [key, { label, decks: tagged }] of decksByTag(decks)) {
     const path = `/quiz/tag/${key}/`
     const c = crumbs(ctx, [home, { name: `#${label}`, path }])
     files.push({
@@ -298,7 +302,7 @@ export function renderCatalog(decks: CatalogDeck[], seo: SeoSettings): CatalogFi
       content: page(ctx, {
         path,
         title: `${t.tag(label)} · HashQuiz`,
-        description: `${t.tag(label)} : ${tagged.map((d) => d.quiz.meta.title || d.id).join(', ')}`,
+        description: tagDescription(lang, label, tagged),
         body: `${c.html}\n<h1>${esc(t.tag(label))}</h1>\n<ul class="grid">${tagged.map((d) => deckCard(ctx, d)).join('\n')}</ul>`,
         ld: [c.ld],
       }),
@@ -316,23 +320,16 @@ export function renderCatalog(decks: CatalogDeck[], seo: SeoSettings): CatalogFi
     }).replace('<meta name="theme-color"', '<meta name="robots" content="noindex">\n  <meta name="theme-color"'),
   })
 
-  if (seo.siteUrl) {
-    const urls = files
-      .filter((f) => f.path.endsWith('index.html'))
-      .map((f) => `${seo.siteUrl}/${f.path.replace(/index\.html$/, '').split('/').map(encodeURIComponent).join('/')}`)
-    files.push({
-      path: 'sitemap.xml',
-      content: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-        .map((u) => `  <url><loc>${esc(u)}</loc></url>`)
-        .join('\n')}\n</urlset>\n`,
-    })
-  }
   return files
 }
 
 /** Writes the catalogue under `outDir`; returns the written paths. */
 export function writeCatalog(outDir: string, entries: { id: string; content: string }[], seo: SeoSettings): string[] {
-  const files = renderCatalog(catalogDecks(entries), seo)
+  return writeFiles(outDir, renderCatalog(catalogDecks(entries), seo))
+}
+
+/** Writes files under `outDir`; returns their paths. */
+export function writeFiles(outDir: string, files: CatalogFile[]): string[] {
   for (const f of files) {
     const target = resolve(outDir, f.path)
     mkdirSync(dirname(target), { recursive: true })
@@ -340,3 +337,61 @@ export function writeCatalog(outDir: string, entries: { id: string; content: str
   }
   return files.map((f) => f.path)
 }
+
+/**
+ * `host/tag/<slug>/index.html` for each tag: the host page with the tag's title, description and deck list in the
+ * HTML (the app replaces it once started), so `/host/tag/<slug>` opens on any static host without a rewrite rule and
+ * search engines read the page without JavaScript. Indexable with `HASHQUIZ_INDEXABLE=true` (robots.txt then allows
+ * `/host/tag/`); the other host screens stay `noindex`. Titles and descriptions only: never a question.
+ */
+export function renderHostTagPages(hostHtml: string, entries: { id: string; content: string }[], seo: SeoSettings): CatalogFile[] {
+  const lang = langOf(seo)
+  const t = TEXT[lang]
+  const files: CatalogFile[] = []
+  for (const [key, { label, decks }] of decksByTag(catalogDecks(entries))) {
+    const path = `/host/tag/${key}`
+    const title = `${t.tag(label)} · HashQuiz`
+    const description = tagDescription(lang, label, decks)
+    const url = seo.siteUrl ? `${seo.siteUrl}${path}` : null
+    const head = [
+      `<meta property="og:type" content="website">`,
+      `<meta property="og:site_name" content="HashQuiz">`,
+      `<meta property="og:title" content="${esc(title)}">`,
+      `<meta property="og:description" content="${esc(description)}">`,
+      ...(url ? [`<link rel="canonical" href="${esc(url)}">`, `<meta property="og:url" content="${esc(url)}">`] : []),
+    ].map((l) => `  ${l}\n`).join('')
+    const cards = decks
+      .map((d) => `<li><h2>${esc(d.quiz.meta.title || d.id)}</h2>${d.quiz.meta.description ? `<p>${esc(d.quiz.meta.description.trim())}</p>` : ''}</li>`)
+      .join('')
+    const body = `<main><a href="/host/">← ${esc(t.catalogTitle)}</a><h1>#${esc(label)}</h1><ul>${cards}</ul></main>`
+    let html = hostHtml
+      .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(description)}">`)
+      .replace('</head>', `${head}</head>`)
+      .replace('<div id="app"></div>', `<div id="app">${body}</div>`)
+    if (seo.lang) html = html.replace(/<html lang="[^"]*">/, `<html lang="${esc(seo.lang)}">`)
+    if (seo.indexable) html = html.replace(/[ \t]*<!--[^>]*-->\n(?=[ \t]*<meta name="robots")/, '').replace(/[ \t]*<meta name="robots" content="[^"]*">\n?/, '')
+    files.push({ path: `host/tag/${key}/index.html`, content: html })
+  }
+  return files
+}
+
+/** `sitemap.xml` for absolute page paths (`/quiz/`, `/host/tag/git`…) under `siteUrl`. */
+export function renderSitemap(siteUrl: string, paths: string[]): string {
+  const urls = paths.map((p) => `${siteUrl}${p.split('/').map((s) => encodeURIComponent(decodeURIComponentSafe(s))).join('/')}`)
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map((u) => `  <url><loc>${esc(u)}</loc></url>`)
+    .join('\n')}\n</urlset>\n`
+}
+
+function decodeURIComponentSafe(s: string): string {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+/** Absolute path of a written page: `quiz/git/index.html` → `/quiz/git/`, `host/tag/git/index.html` → `/host/tag/git`. */
+export const pagePath = (file: string): string =>
+  file.startsWith('host/tag/') ? `/${file.replace(/\/index\.html$/, '')}` : `/${file.replace(/index\.html$/, '')}`

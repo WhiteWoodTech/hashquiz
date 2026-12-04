@@ -49,17 +49,26 @@ from the environment:
 | `HASHQUIZ_PLAYER_URL` | Optional player URL for the host's solo links (default: same origin) |
 | `HASHQUIZ_SITE_URL` | Public URL of the site (e.g. `https://hashquiz.ai`): canonical, `og:url`, absolute `og:image`, sitemap line of `robots.txt` |
 | `HASHQUIZ_LANG` | `<html lang>` of the player page, e.g. `fr` (default `en`) |
-| `HASHQUIZ_INDEXABLE` | `true` lets search engines index the player page (default: `noindex`). The host is always `noindex` |
+| `HASHQUIZ_INDEXABLE` | `true` lets search engines index the player page and the host tag pages `/host/tag/<tag>` (default: `noindex`). The rest of the host is always `noindex` |
 | `HASHQUIZ_CATALOG` | `true` writes the public quiz catalogue (below). Off by default: each deploy decides to list its decks |
 
 ### Search engines and link previews
 
 The player page ships a description, Open Graph tags and a 1200×630 `og.png`, a web app manifest and its icons.
-`build` also writes a `robots.txt` that keeps `/host` out of search engines.
+`build` also writes a `robots.txt` that keeps `/host` out of search engines, except its tag pages with
+`HASHQUIZ_INDEXABLE=true` (`Allow: /host/tag/`).
+
+The host tag pages `/host/tag/<tag>` (`host/tag/<slug>/index.html`, slug as in the catalogue: `Gen AI` → `gen-ai`)
+are always written, so the links open on any static host without a rewrite rule. Each one carries the tag in its
+title and description and the deck titles and descriptions in its HTML, readable without JavaScript; never a
+question. They are `noindex` unless `HASHQUIZ_INDEXABLE=true`. Old `/host/#/tag/<tag>` links are rewritten in place.
+
+With `HASHQUIZ_SITE_URL` set, `build` writes a `sitemap.xml` of the indexable pages: the home page and the host tag
+pages with `HASHQUIZ_INDEXABLE=true`, the catalogue pages with `HASHQUIZ_CATALOG=true`.
 
 Files in `public/` (or the folder given with `--public`) are copied to the site root last, so a decks repository
 can add `llms.txt` or `sitemap.xml`, or replace `og.png` and `robots.txt`. The `Sitemap:` line of the generated
-`robots.txt` appears only when `public/` holds a `sitemap.xml` and `HASHQUIZ_SITE_URL` is set.
+`robots.txt` appears when there is a `sitemap.xml` (generated or in `public/`) and `HASHQUIZ_SITE_URL` is set.
 With `HASHQUIZ_CATALOG=true`, `build` also writes a public catalogue in plain HTML, readable by search engines and
 AI assistants without JavaScript:
 
@@ -69,7 +78,7 @@ AI assistants without JavaScript:
 | `/quiz/<slug>/` | One deck: description, author, tags, difficulty, links to host it and play it solo (`solo: true`) |
 | `/quiz/tag/<tag>/` | The decks carrying a tag |
 | `/404.html` | Not-found page linking to the catalogue |
-| `/sitemap.xml` | Every catalogue page, when `HASHQUIZ_SITE_URL` is set (a `public/sitemap.xml` replaces it) |
+| `/sitemap.xml` | Every catalogue page (with the other indexable pages above), when `HASHQUIZ_SITE_URL` is set (a `public/sitemap.xml` replaces it) |
 
 No page shows a question or an answer. The pages carry JSON-LD (`ItemList`, `Quiz`, `BreadcrumbList`).
 The slug comes from the deck folder (`decks/docker-basics/index.hashquiz.md` → `docker-basics`).

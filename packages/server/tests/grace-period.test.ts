@@ -21,10 +21,9 @@ interface ServerHandle {
 }
 
 async function makeServer(graceMs: number): Promise<ServerHandle> {
-  // Pick a random high port to avoid collisions
-  const port = 35_000 + Math.floor(Math.random() * 10_000)
-  const server = new HashQuizServer({ quizFile: QUIZ, port, graceMs })
-  server.start()
+  // Port 0: the OS picks a free port, so parallel or leftover sockets cannot collide.
+  const server = new HashQuizServer({ quizFile: QUIZ, port: 0, graceMs })
+  const port = server.start()
   // Reach into the instance to grab the join code (not exposed publicly, so we go through a side channel)
   // Trick: open a host WS, read the host_connected payload
   const ws = new WebSocket(`ws://localhost:${port}/ws?role=host`)

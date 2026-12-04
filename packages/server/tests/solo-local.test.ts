@@ -40,18 +40,18 @@ function open(url: string): Promise<{ ws: WebSocket; messages: Msg[] }> {
 let lastDir = ''
 
 function start(withDecks = true, dbPath?: (dir: string) => string): number {
-  const port = 45_000 + Math.floor(Math.random() * 10_000)
   const dir = mkdtempSync(join(tmpdir(), 'solo-local-'))
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(join(dir, DECK), DEMO)
   lastDir = dir
   const server = new HashQuizServer({
     quizFile: QUIZ,
-    port,
+    // Port 0: the OS picks a free port (a random fixed one could collide with a port in use on CI).
+    port: 0,
     graceMs: 0,
     ...(withDecks ? { decksDir: dir, soloDbPath: dbPath ? dbPath(dir) : join(dir, 'db', 'solo.db') } : {}),
   })
-  server.start()
+  const port = server.start()
   cleanups.push(() => server.stop())
   return port
 }

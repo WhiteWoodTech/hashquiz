@@ -50,6 +50,7 @@ function generateJoinCode(): string {
 }
 
 export interface HashQuizServerOptions {
+  /** Listening port (default 3030); 0 lets the OS pick a free one, returned by `start()`. */
   port?: number
   quizFile: string
   /** Grace period in ms before a disconnected player is removed. Defaults to HASHQUIZ_GRACE_MS env var or 60000. */
@@ -228,7 +229,8 @@ export class HashQuizServer {
     this.solo = null
   }
 
-  start(): void {
+  /** Starts listening; returns the bound port. */
+  start(): number {
     const self = this
     const server = Bun.serve<WsData>({
       port: this.port,
@@ -417,6 +419,7 @@ export class HashQuizServer {
     })
 
     this.server = server
+    this.port = server.port ?? this.port
     // Attach server to transport for WS broadcast
     this.transport.attachServer(server)
 
@@ -433,6 +436,7 @@ export class HashQuizServer {
   Share the URL or join code with players.
   Press Ctrl+C to stop.
 `)
+    return this.port
   }
 
   /** Cancel any pending removal-on-grace-expiry timer for this player. */

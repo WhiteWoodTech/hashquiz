@@ -7,12 +7,12 @@
     @click="reveal"
   >
     <span class="code-card__badge">Dès à présent</span>
-    <span class="code-card__title">Codez vos propres quiz</span>
+    <span class="code-card__title">Coder et héberger mes propres quiz</span>
     <span class="code-card__skeleton" aria-hidden="true"><i /><i /><i /></span>
   </button>
   <section v-else class="code-card" aria-labelledby="code-card-title">
     <span class="code-card__badge">Dès à présent</span>
-    <h3 id="code-card-title" class="code-card__title">Codez vos propres quiz</h3>
+    <h3 id="code-card-title" class="code-card__title">Coder et héberger mes propres quiz</h3>
     <p class="code-card__text">
       Écrivez vos quiz en Markdown et jouez-les avec la librairie open source HashQuiz.
     </p>
@@ -35,7 +35,7 @@ import { ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { REPO_API_URL, REPO_URL } from '../links'
 
-// Collapsed like the "Créer mon quiz" card: the text and the star button show on click.
+// Collapsed like the "Créer mes quiz en ligne" card: the text and the star button show on click.
 const open = ref(false)
 
 // Star count from the public GitHub API, read on open; hidden when it does not answer (rate limit, offline).

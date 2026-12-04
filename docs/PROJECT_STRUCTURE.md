@@ -56,17 +56,18 @@ hashquiz/
 │           │   ├── format.ts        # Time formatting
 │           │   └── solo.css
 │           ├── links.ts             # GitHub repository and hashquiz.dev URLs
+│           ├── host-link.ts         # Host app URL for « Créer un salon »
 │           ├── components/
 │           │   ├── AppHeader.vue    # Centered logo at the top (scrolls away), links to the player home
 │           │   ├── AppFooter.vue    # Logo, then a muted « Made with ♥ and HashQuiz » (hashquiz.dev) + GitHub icon
 │           │   ├── AppIcon.vue      # Small SVG icons (replay, home, share, github, star)
-│           │   ├── SoloCatalog.vue  # « Ou jouez en solo » list under the join form (lazy chunk), "Créer mes quiz en ligne" card first, « Coder et héberger mes propres quiz » card last
+│           │   ├── SoloCatalog.vue  # « Choisissez un quiz » list of the solo view (lazy chunk), "Créer mes quiz en ligne" card first, « Coder et héberger mes propres quiz » card last
 │           │   ├── SoloLeaderboard.vue # Live players + past runs
 │           │   ├── CreateQuizCard.vue # "Créer mes quiz en ligne" teaser that opens LeadForm (gallery, end screen)
 │           │   ├── CodeQuizCard.vue # Collapsed « Dès à présent : coder et héberger mes propres quiz » card, GitHub star button on click (gallery, end screen)
 │           │   └── LeadForm.vue     # "Create my quiz" form: email, segment, consent
 │           └── views/
-│               ├── JoinView.vue     # Join code + pseudo/email form
+│               ├── JoinView.vue     # Solo / room toggle: solo list, or join form + « Créer un salon »
 │               ├── LobbyView.vue    # Waiting room
 │               ├── QuestionView.vue # Answer grid + countdown + verdict/rank after reveal
 │               ├── SoloIntroView.vue    # Quiz card + pseudo + leaderboard

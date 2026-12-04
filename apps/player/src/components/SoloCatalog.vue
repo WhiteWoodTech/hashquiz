@@ -1,6 +1,6 @@
 <template>
   <section v-if="decks.length" class="solo-catalog" aria-labelledby="solo-catalog-title">
-    <h2 id="solo-catalog-title" class="solo-catalog__title">Ou jouez en solo</h2>
+    <h2 id="solo-catalog-title" class="solo-catalog__title">Choisissez un quiz</h2>
     <ul class="solo-catalog__list">
       <li>
         <CreateQuizCard source="gallery" />
@@ -44,7 +44,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.solo-catalog { width: 100%; margin-top: 2.5rem; }
+.solo-catalog { width: 100%; }
 .solo-catalog__title {
   margin: 0 0 1rem;
   font-size: 1rem;

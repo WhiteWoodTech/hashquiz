@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { decksForTag, parseDeckHash, playerBaseUrl, soloUrl, tagCounts, tagHash, type BrowsableDeck } from '../src/deck-browse'
+import { decksForTag, legacyTagPath, parseDeckPath, playerBaseUrl, soloUrl, tagCounts, tagForSlug, tagPath, type BrowsableDeck } from '../src/deck-browse'
 
 const deck = (id: string, tags: string[], extra: Partial<BrowsableDeck['quiz']['meta']> = {}, n = 4): BrowsableDeck => ({
   id,
@@ -33,14 +33,31 @@ describe('decksForTag', () => {
   })
 })
 
-describe('hash route', () => {
-  test('tag page and round trip with special characters', () => {
-    expect(parseDeckHash(tagHash('c++ & co'))).toEqual({ kind: 'tag', tag: 'c++ & co' })
+describe('tag routes', () => {
+  test('tag pages live at <base>tag/<slug>, slug shared with the catalogue', () => {
+    expect(tagPath('Gen AI')).toBe('/host/tag/gen-ai')
+    expect(tagPath('git', '/')).toBe('/tag/git')
+    expect(parseDeckPath('/host/tag/gen-ai')).toEqual({ kind: 'tag', slug: 'gen-ai' })
+    expect(parseDeckPath('/host/tag/gen-ai/')).toEqual({ kind: 'tag', slug: 'gen-ai' })
+    expect(parseDeckPath(tagPath('日本'))).toEqual({ kind: 'tag', slug: '日本' })
   })
-  test('other hashes are the list', () => {
-    expect(parseDeckHash('')).toEqual({ kind: 'list' })
-    expect(parseDeckHash('#/other')).toEqual({ kind: 'list' })
-    expect(parseDeckHash('#/tag/%E0%A4%A')).toEqual({ kind: 'list' })
+  test('other paths are the list', () => {
+    expect(parseDeckPath('/host/')).toEqual({ kind: 'list' })
+    expect(parseDeckPath('/host/tag/')).toEqual({ kind: 'list' })
+    expect(parseDeckPath('/host/tag/a/b')).toEqual({ kind: 'list' })
+    expect(parseDeckPath('/host/tag/%E0%A4%A')).toEqual({ kind: 'list' })
+  })
+  test('a slug finds its tag back', () => {
+    const tagged = [deck('x', ['Gen AI', '日本'])]
+    expect(tagForSlug(tagged, 'gen-ai')).toBe('Gen AI')
+    expect(tagForSlug(tagged, '日本')).toBe('日本')
+    expect(tagForSlug(tagged, 'nope')).toBeUndefined()
+  })
+  test('legacy #/tag/<tag> links map to the tag path', () => {
+    expect(legacyTagPath('#/tag/conference')).toBe('/host/tag/conference')
+    expect(legacyTagPath('#/tag/c%2B%2B%20%26%20co')).toBe('/host/tag/c-co')
+    expect(legacyTagPath('#/other')).toBeNull()
+    expect(legacyTagPath('#/tag/%E0%A4%A')).toBeNull()
   })
 })
 

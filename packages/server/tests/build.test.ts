@@ -113,6 +113,8 @@ describe('seo', () => {
 
   test('robots.txt keeps the host out and lists the sitemap only when there is one', () => {
     expect(renderRobots({ indexable: false }, false)).toContain('Disallow: /host')
+    expect(renderRobots({ indexable: false }, false)).not.toContain('Allow: /host/tag/')
+    expect(renderRobots({ indexable: true }, false)).toContain('Allow: /host/tag/\nDisallow: /host')
     expect(renderRobots({ siteUrl: 'https://hashquiz.ai', indexable: false }, false)).not.toContain('Sitemap')
     expect(renderRobots({ siteUrl: 'https://hashquiz.ai', indexable: false }, true)).toContain('Sitemap: https://hashquiz.ai/sitemap.xml')
   })
@@ -151,12 +153,38 @@ describe('buildSite search files', () => {
   })
 })
 
+describe('buildSite host tag pages', () => {
+  test.skipIf(!findWebDist())('writes host/tag/<slug>/ and lists them in the sitemap when indexable', () => {
+    const dir = decksDir({ 'demo/index.hashquiz.md': demo })
+    const out = join(tmp, 'out-tags')
+    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_INDEXABLE: 'true', HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
+    const page = readFileSync(join(out, 'host/tag/web/index.html'), 'utf-8')
+    expect(page).not.toContain('noindex')
+    expect(page).toContain('src="/hashquiz-config.js"')
+    expect(readFileSync(join(out, 'host/index.html'), 'utf-8')).toContain('noindex, nofollow')
+    const sitemap = readFileSync(join(out, 'sitemap.xml'), 'utf-8')
+    expect(sitemap).toContain('<loc>https://hashquiz.ai/host/tag/web</loc>')
+    expect(sitemap).toContain('<loc>https://hashquiz.ai/</loc>')
+    expect(readFileSync(join(out, 'robots.txt'), 'utf-8')).toContain('Allow: /host/tag/')
+  })
+
+  test.skipIf(!findWebDist())('writes noindex tag pages and no sitemap by default', () => {
+    const dir = decksDir({ 'demo/index.hashquiz.md': demo })
+    const out = join(tmp, 'out-tags-off')
+    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
+    expect(readFileSync(join(out, 'host/tag/web/index.html'), 'utf-8')).toContain('noindex, nofollow')
+    expect(existsSync(join(out, 'sitemap.xml'))).toBe(false)
+  })
+})
+
 describe('buildSite catalogue', () => {
   test.skipIf(!findWebDist())('writes the catalogue and its sitemap with HASHQUIZ_CATALOG=true', () => {
     const dir = decksDir({ 'demo/index.hashquiz.md': demo })
     const out = join(tmp, 'out-catalog')
     buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_CATALOG: 'true', HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
     expect(existsSync(join(out, 'quiz/demo/index.html'))).toBe(true)
+    expect(readFileSync(join(out, 'sitemap.xml'), 'utf-8')).toContain('<loc>https://hashquiz.ai/quiz/demo/</loc>')
+    expect(readFileSync(join(out, 'sitemap.xml'), 'utf-8')).not.toContain('404')
     expect(readFileSync(join(out, 'robots.txt'), 'utf-8')).toContain('Sitemap: https://hashquiz.ai/sitemap.xml')
   })
 

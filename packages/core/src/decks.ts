@@ -47,6 +47,12 @@ export function deckSlug(id: string): string {
 }
 
 /**
+ * URL-safe slug of a tag: `Gen AI` → `gen-ai`; a tag with no ASCII letter or digit is percent-encoded.
+ * Same slug in the host tag pages (`/host/tag/<slug>`) and the catalogue (`/quiz/tag/<slug>/`).
+ */
+export const tagSlug = (tag: string): string => slugify(tag) || encodeURIComponent(tag.toLowerCase())
+
+/**
  * Unique slugs for the manifest ids, independent of their order: ids are taken alphabetically and a slug already
  * used (or `tag`, the catalogue's tag pages) gets `-2`, `-3`… Same result in the player, the host and `hashquiz build`.
  */

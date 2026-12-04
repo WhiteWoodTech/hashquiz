@@ -5,12 +5,13 @@
 
       <!-- Tag page -->
       <template v-if="route.kind === 'tag'">
-        <a class="decks__back" href="#/">← All quizzes</a>
-        <h1 class="decks__title hq-pixel"><span class="decks__hash">#</span>{{ route.tag }}</h1>
-        <ul v-if="tagDecks.length" class="decks__grid">
+        <a class="decks__back" :href="base" @click="go($event, base)">← All quizzes</a>
+        <h1 class="decks__title hq-pixel"><span class="decks__hash">#</span>{{ tagLabel }}</h1>
+        <p v-if="loading" class="decks__empty">Loading quizzes…</p>
+        <ul v-else-if="tagDecks.length" class="decks__grid">
           <DeckCard v-for="deck in tagDecks" :key="deck.id" :deck="deck" :solo-href="soloHref(deck)" @pick="pick" />
         </ul>
-        <p v-else class="decks__empty">No quiz with the tag “{{ route.tag }}”.</p>
+        <p v-else class="decks__empty">No quiz with the tag “{{ tagLabel }}”.</p>
       </template>
 
       <!-- Full list -->
@@ -27,7 +28,7 @@
           <h2 id="decks-tags" class="decks__heading hq-label">Tags</h2>
           <ul class="decks__taglist">
             <li v-for="t in tags" :key="t.tag">
-              <a class="decks__tag" :href="tagHash(t.tag)">
+              <a class="decks__tag" :href="tagPath(t.tag, base)" @click="go($event, tagPath(t.tag, base))">
                 {{ t.tag }} <span class="decks__tag-count">{{ t.count }}</span>
               </a>
             </li>
@@ -39,13 +40,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import { soloAvailable } from '@hashquiz/core'
 import { BrandLogo } from '@hashquiz/ui'
 import { useGameStore } from '../stores/game'
 import { config } from '../config'
 import { loadDecks, type BundledDeck } from '../decks'
-import { decksForTag, parseDeckHash, playerBaseUrl, soloUrl, tagCounts, tagHash } from '../deck-browse'
+import { decksForTag, legacyTagPath, parseDeckPath, playerBaseUrl, soloUrl, tagCounts, tagForSlug, tagPath } from '../deck-browse'
 import DeckCard from '../components/DeckCard.vue'
 
 const game = useGameStore()
@@ -64,13 +65,40 @@ onMounted(async () => {
   }
 })
 
-// Minimal hash routing (#/tag/<tag>): the browser back button and direct links keep working.
-const route = ref(parseDeckHash(location.hash))
-const sync = () => { route.value = parseDeckHash(location.hash) }
-onMounted(() => window.addEventListener('hashchange', sync))
-onBeforeUnmount(() => window.removeEventListener('hashchange', sync))
+// Minimal history routing: tag pages are real URLs (<base>tag/<slug>), written as static pages by `hashquiz build`
+// so search engines index them. Old #/tag/<tag> links are rewritten in place; back and forward keep working.
+const base = import.meta.env.BASE_URL
+function current() {
+  const legacy = legacyTagPath(location.hash, base)
+  if (legacy) history.replaceState(history.state, '', legacy)
+  return parseDeckPath(location.pathname, base)
+}
+const route = ref(current())
+const sync = () => { route.value = current() }
+// popstate covers back/forward; hashchange catches an old #/tag/ link opened on an already loaded page.
+onMounted(() => { window.addEventListener('popstate', sync); window.addEventListener('hashchange', sync) })
+onBeforeUnmount(() => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync) })
 
-const tagDecks = computed(() => (route.value.kind === 'tag' ? decksForTag(decks.value, route.value.tag) : []))
+/** In-app navigation for plain clicks; modified clicks (new tab…) keep the browser behaviour. */
+function go(e: MouseEvent, path: string) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  e.preventDefault()
+  history.pushState(null, '', path)
+  sync()
+  document.querySelector('.decks')?.scrollTo(0, 0)
+}
+
+const tag = computed(() => (route.value.kind === 'tag' ? tagForSlug(decks.value, route.value.slug) : undefined))
+const tagLabel = computed(() => tag.value ?? (route.value.kind === 'tag' ? route.value.slug : ''))
+const tagDecks = computed(() => (tag.value ? decksForTag(decks.value, tag.value) : []))
+
+// The first page keeps the title written by `hashquiz build`; in-app navigation names the tag in the tab.
+const firstTitle = document.title
+const firstPath = location.pathname
+watchEffect(() => {
+  const title = route.value.kind === 'tag' ? `#${tagLabel.value} · HashQuiz` : 'HashQuiz Host'
+  document.title = location.pathname === firstPath ? firstTitle : title
+})
 
 // The solo link needs a solo backend (the local dev server, or Supabase credentials); it opens the player app in this tab.
 const soloEnabled = soloAvailable(config)

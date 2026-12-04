@@ -7,7 +7,7 @@ export interface SeoSettings {
   siteUrl?: string
   /** `<html lang>` of the player page (e.g. `fr`). */
   lang?: string
-  /** Let search engines index the player page and the host tag pages (both `noindex` by default). */
+  /** Let search engines index the player page and the host list and tag pages (both `noindex` by default). */
   indexable: boolean
 }
 
@@ -55,14 +55,16 @@ export function applySeo(html: string, settings: SeoSettings): string {
 }
 
 /**
- * Default `robots.txt`: everything but the host dashboard (its tag pages are allowed with `HASHQUIZ_INDEXABLE=true`),
+ * Default `robots.txt`: everything but the host dashboard (its list and tag pages are allowed with
+ * `HASHQUIZ_INDEXABLE=true`),
  * plus the sitemap when the deploy ships one.
  */
 export function renderRobots(settings: SeoSettings, hasSitemap: boolean): string {
   const lines = [
     '# Written by `hashquiz build`. Ship your own public/robots.txt to replace it.',
     'User-agent: *',
-    ...(settings.indexable ? ['Allow: /host/tag/'] : []),
+    // Only the pages, not /host/assets/: crawlers index the static HTML, not the app's "Connecting…" state.
+    ...(settings.indexable ? ['Allow: /host/$', 'Allow: /host/tag/'] : []),
     'Disallow: /host',
     '',
   ]

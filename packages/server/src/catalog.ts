@@ -339,39 +339,59 @@ export function writeFiles(outDir: string, files: CatalogFile[]): string[] {
 }
 
 /**
- * `host/tag/<slug>/index.html` for each tag: the host page with the tag's title, description and deck list in the
- * HTML (the app replaces it once started), so `/host/tag/<slug>` opens on any static host without a rewrite rule and
- * search engines read the page without JavaScript. Indexable with `HASHQUIZ_INDEXABLE=true` (robots.txt then allows
- * `/host/tag/`); the other host screens stay `noindex`. Titles and descriptions only: never a question.
+ * Host pages written by `hashquiz build`: `host/index.html` (every deck and the tag links) and
+ * `host/tag/<slug>/index.html` for each tag (`/host/tag/<slug>` then opens on any static host without a rewrite
+ * rule). Each one carries its title, description and deck list in the HTML (the app replaces it once started), so
+ * search engines read it without JavaScript. Indexable with `HASHQUIZ_INDEXABLE=true` (robots.txt then allows
+ * `/host/` and `/host/tag/`); game screens are states of the same app, never pages of their own. Titles and
+ * descriptions only: never a question.
  */
-export function renderHostTagPages(hostHtml: string, entries: { id: string; content: string }[], seo: SeoSettings): CatalogFile[] {
+export function renderHostPages(hostHtml: string, entries: { id: string; content: string }[], seo: SeoSettings): CatalogFile[] {
   const lang = langOf(seo)
   const t = TEXT[lang]
-  const files: CatalogFile[] = []
-  for (const [key, { label, decks }] of decksByTag(catalogDecks(entries))) {
-    const path = `/host/tag/${key}`
-    const title = `${t.tag(label)} · HashQuiz`
-    const description = tagDescription(lang, label, decks)
-    const url = seo.siteUrl ? `${seo.siteUrl}${path}` : null
+  const decks = catalogDecks(entries)
+  const byTag = decksByTag(decks)
+  const cards = (list: CatalogDeck[]) =>
+    `<ul>${list
+      .map((d) => `<li><h2>${esc(d.quiz.meta.title || d.id)}</h2>${d.quiz.meta.description ? `<p>${esc(d.quiz.meta.description.trim())}</p>` : ''}</li>`)
+      .join('')}</ul>`
+  const hostPage = (o: { path: string; title: string; description: string; body: string }): CatalogFile => {
+    const url = seo.siteUrl ? `${seo.siteUrl}${o.path}` : null
     const head = [
       `<meta property="og:type" content="website">`,
       `<meta property="og:site_name" content="HashQuiz">`,
-      `<meta property="og:title" content="${esc(title)}">`,
-      `<meta property="og:description" content="${esc(description)}">`,
+      `<meta property="og:title" content="${esc(o.title)}">`,
+      `<meta property="og:description" content="${esc(o.description)}">`,
       ...(url ? [`<link rel="canonical" href="${esc(url)}">`, `<meta property="og:url" content="${esc(url)}">`] : []),
     ].map((l) => `  ${l}\n`).join('')
-    const cards = decks
-      .map((d) => `<li><h2>${esc(d.quiz.meta.title || d.id)}</h2>${d.quiz.meta.description ? `<p>${esc(d.quiz.meta.description.trim())}</p>` : ''}</li>`)
-      .join('')
-    const body = `<main><a href="/host/">← ${esc(t.catalogTitle)}</a><h1>#${esc(label)}</h1><ul>${cards}</ul></main>`
     let html = hostHtml
-      .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
-      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(description)}">`)
+      .replace(/<title>[^<]*<\/title>/, `<title>${esc(o.title)}</title>`)
+      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(o.description)}">`)
       .replace('</head>', `${head}</head>`)
-      .replace('<div id="app"></div>', `<div id="app">${body}</div>`)
+      .replace('<div id="app"></div>', `<div id="app"><main>${o.body}</main></div>`)
     if (seo.lang) html = html.replace(/<html lang="[^"]*">/, `<html lang="${esc(seo.lang)}">`)
     if (seo.indexable) html = html.replace(/[ \t]*<!--[^>]*-->\n(?=[ \t]*<meta name="robots")/, '').replace(/[ \t]*<meta name="robots" content="[^"]*">\n?/, '')
-    files.push({ path: `host/tag/${key}/index.html`, content: html })
+    return { path: `${o.path.slice(1).replace(/\/?$/, '/')}index.html`, content: html }
+  }
+
+  const tagLinks = [...byTag]
+    .map(([key, { label }]) => `<li><a href="/host/tag/${key}">#${esc(label)}</a></li>`)
+    .join('')
+  const files = [
+    hostPage({
+      path: '/host/',
+      title: `${t.catalogTitle} · HashQuiz`,
+      description: t.catalogIntro,
+      body: `<h1>${esc(t.catalogTitle)}</h1><p>${esc(t.catalogIntro)}</p>${cards(decks)}${tagLinks ? `<ul>${tagLinks}</ul>` : ''}`,
+    }),
+  ]
+  for (const [key, { label, decks: tagged }] of byTag) {
+    files.push(hostPage({
+      path: `/host/tag/${key}`,
+      title: `${t.tag(label)} · HashQuiz`,
+      description: tagDescription(lang, label, tagged),
+      body: `<a href="/host/">← ${esc(t.catalogTitle)}</a><h1>#${esc(label)}</h1>${cards(tagged)}`,
+    }))
   }
   return files
 }

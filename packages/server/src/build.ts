@@ -7,7 +7,7 @@ import { collectDecks } from './web-assets'
 import { findWebDist } from './web-dist'
 import { applySeo, renderRobots, seoFromEnv } from './seo'
 import { THEME_FILE, linkTheme } from './theme'
-import { catalogEnabled, pagePath, renderHostTagPages, renderSitemap, writeCatalog, writeFiles } from './catalog'
+import { catalogEnabled, pagePath, renderHostPages, renderSitemap, writeCatalog, writeFiles } from './catalog'
 
 export interface BuildOptions {
   decksDir: string
@@ -25,8 +25,8 @@ export interface BuildOptions {
  * list), the same `decks.json` at the root (player solo decks) and
  * `hashquiz-config.js` (transport + Supabase settings from the env), the files
  * of `publicDir` (a `theme.css` there is linked from both pages, see theme.ts), a default `robots.txt` and the search settings of
- * `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE`, one host page per tag (`host/tag/<slug>/`, see
- * renderHostTagPages), a `sitemap.xml` of the indexable pages when the site URL is set, and the public quiz
+ * `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE`, the host list and one host page per tag (`host/tag/<slug>/`, see
+ * renderHostPages), a `sitemap.xml` of the indexable pages when the site URL is set, and the public quiz
  * catalogue with `HASHQUIZ_CATALOG=true` (see ./catalog.ts). Deployable
  * as-is (e.g. Vercel, see docs/DEPLOY.md). Returns the number of decks.
  */
@@ -70,12 +70,10 @@ export function buildSite({ decksDir, outDir, publicDir, env = process.env }: Bu
   const themed = hasPublic && existsSync(resolve(publicAbs, THEME_FILE))
   const page = (html: string) => (themed ? linkTheme(html) : html)
   const hostHtml = resolve(out, 'host/index.html')
-  const hostPage = page(readFileSync(hostHtml, 'utf-8'))
-  if (themed) writeFileSync(hostHtml, hostPage)
-  const hostTags = writeFiles(out, renderHostTagPages(hostPage, decks, seo))
+  const hostPages = writeFiles(out, renderHostPages(page(readFileSync(hostHtml, 'utf-8')), decks, seo))
   const catalog = catalogEnabled(env) ? writeCatalog(out, decks, seo) : []
-  // Indexable pages: the catalogue, plus the home page and the host tag pages with HASHQUIZ_INDEXABLE=true.
-  const indexed = [...(seo.indexable ? ['index.html', ...hostTags] : []), ...catalog.filter((f) => f.endsWith('index.html'))]
+  // Indexable pages: the catalogue, plus the home page and the host pages with HASHQUIZ_INDEXABLE=true.
+  const indexed = [...(seo.indexable ? ['index.html', ...hostPages] : []), ...catalog.filter((f) => f.endsWith('index.html'))]
   if (seo.siteUrl && indexed.length) writeFileSync(resolve(out, 'sitemap.xml'), renderSitemap(seo.siteUrl, indexed.map(pagePath)))
   const hasSitemap = existsSync(resolve(out, 'sitemap.xml')) || (hasPublic && existsSync(resolve(publicAbs, 'sitemap.xml')))
   writeFileSync(resolve(out, 'robots.txt'), renderRobots(seo, hasSitemap))

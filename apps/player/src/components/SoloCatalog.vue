@@ -15,6 +15,9 @@
           <QuizInfoPanel :quiz-info="deck.info" compact />
         </a>
       </li>
+      <li>
+        <CodeQuizCard />
+      </li>
     </ul>
   </section>
 </template>
@@ -26,6 +29,7 @@ import type { QuizInfo } from '@hashquiz/core'
 import { deckInfo } from '@hashquiz/core/decks'
 import { loadSoloDecks } from '../solo/decks'
 import { followLink, soloPath } from '../solo/route'
+import CodeQuizCard from './CodeQuizCard.vue'
 import CreateQuizCard from './CreateQuizCard.vue'
 
 // Filled once decks.json is loaded; the section stays hidden while loading, on error or without solo decks.

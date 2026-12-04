@@ -1,7 +1,7 @@
 <template>
   <FxBackdrop />
-  <AppHeader />
   <div class="app">
+    <AppHeader />
     <main class="app__main">
       <template v-if="soloDeckId !== null">
         <SoloQuestionView v-if="solo.phase === 'question' || solo.phase === 'revealed'" />
@@ -117,16 +117,15 @@ const statusLabel = computed(() => {
 </script>
 
 <style>
-:root { --app-header-h: 3.25rem; }
 .app {
   position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; max-width: 480px; margin: 0 auto;
-  padding: calc(var(--app-header-h) + 1rem) 1.25rem 1.25rem;
+  padding: 1.25rem;
   display: flex; flex-direction: column;
 }
 .app__main { flex: 1 0 auto; }
 
 .status-banner {
-  position: sticky; top: var(--app-header-h); z-index: 10;
+  position: sticky; top: 0; z-index: 10;
   margin: 0 -1.25rem 0.75rem;
   padding: 0.4rem 1rem;
   text-align: center;

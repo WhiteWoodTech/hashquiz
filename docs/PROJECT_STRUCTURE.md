@@ -57,8 +57,8 @@ hashquiz/
 │           │   └── solo.css
 │           ├── links.ts             # GitHub repository and hashquiz.dev URLs
 │           ├── components/
-│           │   ├── AppHeader.vue    # Fixed header, logo linking to the player home
-│           │   ├── AppFooter.vue    # « Made with ❤️ and HashQuiz » (hashquiz.dev) + GitHub icon
+│           │   ├── AppHeader.vue    # Centered logo at the top (scrolls away), links to the player home
+│           │   ├── AppFooter.vue    # Logo, then a muted « Made with ♥ and HashQuiz » (hashquiz.dev) + GitHub icon
 │           │   ├── AppIcon.vue      # Small SVG icons (replay, home, share, github, star)
 │           │   ├── SoloCatalog.vue  # « Ou jouez en solo » list under the join form (lazy chunk), "Créer mes quiz en ligne" card first, « Coder et héberger mes propres quiz » card last
 │           │   ├── SoloLeaderboard.vue # Live players + past runs

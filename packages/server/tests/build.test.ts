@@ -44,6 +44,17 @@ describe('buildSite', () => {
     expect(readFileSync(join(out, 'decks.json'), 'utf-8')).toBe(readFileSync(join(out, 'host/decks.json'), 'utf-8'))
     expect(readFileSync(join(out, 'hashquiz-config.js'), 'utf-8')).toContain('"transport":"supabase"')
   })
+
+  test.skipIf(!findWebDist())('writes a noindex player page at /solo/<slug>/ for solo decks only', () => {
+    const dir = decksDir({ 'tech-rocks-jour-1/index.hashquiz.md': demo, 'Team Only/index.hashquiz.md': demo.replace('solo: true', 'solo: false') })
+    const out = join(tmp, 'out-solo')
+    buildSite({ decksDir: dir, outDir: out, env: { HASHQUIZ_INDEXABLE: 'true' } })
+    const page = readFileSync(join(out, 'solo/tech-rocks-jour-1/index.html'), 'utf-8')
+    expect(page).toContain('<meta name="robots" content="noindex">')
+    expect(page).toContain('src="/hashquiz-config.js"')
+    expect(readFileSync(join(out, 'index.html'), 'utf-8')).not.toContain('noindex')
+    expect(existsSync(join(out, 'solo/team-only'))).toBe(false)
+  })
 })
 
 describe('theme', () => {

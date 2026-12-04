@@ -76,7 +76,7 @@ const tagDecks = computed(() => (route.value.kind === 'tag' ? decksForTag(decks.
 const soloEnabled = soloAvailable(config)
 const playerBase = playerBaseUrl({ dev: import.meta.env.DEV, playerUrl: config.playerUrl }, location)
 const soloHref = (deck: BundledDeck) =>
-  soloEnabled && deck.quiz.meta.solo ? soloUrl(deck.id, playerBase) : undefined
+  soloEnabled && deck.quiz.meta.solo ? soloUrl(deck.slug, playerBase) : undefined
 
 function pick(deck: BundledDeck) {
   game.startWithDeck(deck)

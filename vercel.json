@@ -6,6 +6,7 @@
   "rewrites": [
     { "source": "/host",       "destination": "/host/index.html" },
     { "source": "/host/(.*)",  "destination": "/host/$1" },
+    { "source": "/solo/(.*)",  "destination": "/index.html" },
     { "source": "/((?!host/|host$).*)", "destination": "/$1" }
   ]
 }

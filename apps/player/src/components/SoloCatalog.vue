@@ -19,7 +19,8 @@
       <li v-for="deck in decks" :key="deck.id">
         <a
           class="solo-catalog__card"
-          :href="soloHash(deck.id)"
+          :href="soloPath(deck.slug)"
+          @click="followLink"
           :aria-label="`Jouer en solo : ${deck.info.title}`"
         >
           <QuizInfoPanel :quiz-info="deck.info" compact />
@@ -35,17 +36,17 @@ import { QuizInfoPanel } from '@hashquiz/ui'
 import type { QuizInfo } from '@hashquiz/core'
 import { deckInfo } from '@hashquiz/core/decks'
 import { loadSoloDecks } from '../solo/decks'
-import { soloHash } from '../solo/route'
+import { followLink, soloPath } from '../solo/route'
 import LeadForm from './LeadForm.vue'
 
 // "Create my quiz" card, first in the gallery: opens the lead form (cloud creation is not available yet).
 const createOpen = ref(false)
 
 // Filled once decks.json is loaded; the section stays hidden while loading, on error or without solo decks.
-const decks = shallowRef<{ id: string; info: QuizInfo }[]>([])
+const decks = shallowRef<{ id: string; slug: string; info: QuizInfo }[]>([])
 onMounted(async () => {
   try {
-    decks.value = (await loadSoloDecks()).map(d => ({ id: d.id, info: deckInfo(d) }))
+    decks.value = (await loadSoloDecks()).map(d => ({ id: d.id, slug: d.slug, info: deckInfo(d) }))
   } catch (e) {
     console.error('Solo quizzes unavailable:', e)
   }

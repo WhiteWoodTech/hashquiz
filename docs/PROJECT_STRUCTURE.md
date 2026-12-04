@@ -47,7 +47,7 @@ hashquiz/
 │           ├── stores/
 │           │   ├── game.ts          # Pinia store — PlayerPhase state machine
 │           │   └── solo.ts          # Pinia store — solo run (SoloPhase), leaderboard, live presence
-│           ├── solo/                # Solo live mode (loaded on #/solo/<deckId> only); backends live in @hashquiz/backend-*
+│           ├── solo/                # Solo live mode (loaded on /solo/<slug> only); backends live in @hashquiz/backend-*
 │           │   ├── route.ts         # parseSoloHash, soloHash
 │           │   ├── decks.ts         # Runtime deck list: /decks.json (cached), findDeck, loadSoloDecks
 │           │   ├── share.ts         # End-screen share: text, deck link, share sheet or clipboard

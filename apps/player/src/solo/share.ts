@@ -1,5 +1,5 @@
 import { ordinal } from './format'
-import { soloHash } from './route'
+import { soloPath } from './route'
 
 export interface ShareRun {
   title: string
@@ -8,9 +8,9 @@ export interface ShareRun {
   rank: number | null
 }
 
-/** Link to the deck's solo intro, on the current page (origin + path, the hash replaced). */
-export function shareUrl(deckId: string, loc: Pick<Location, 'origin' | 'pathname'>): string {
-  return `${loc.origin}${loc.pathname}${soloHash(deckId)}`
+/** Link to the deck's solo intro on this site: `<origin>/solo/<slug>`. */
+export function shareUrl(slug: string, loc: Pick<Location, 'origin'>): string {
+  return `${loc.origin}${soloPath(slug)}`
 }
 
 export function shareText(run: ShareRun): string {

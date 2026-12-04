@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseQuizFile, validateQuiz } from '@hashquiz/parser'
+import { deckSlugs } from '@hashquiz/core/decks'
 import { configFromEnv, renderConfigScript } from '@hashquiz/core'
 import { collectDecks } from './web-assets'
 import { findWebDist } from './web-dist'
@@ -40,9 +41,12 @@ export function buildSite({ decksDir, outDir, publicDir, env = process.env }: Bu
   const decks = collectDecks(decksAbs)
   if (decks.length === 0) throw new Error(`No .hashquiz.md file found in ${decksDir}`)
   const problems: string[] = []
+  const soloIds: string[] = []
   for (const { id, content } of decks) {
     try {
-      const result = validateQuiz(parseQuizFile(content))
+      const quiz = parseQuizFile(content)
+      if (quiz.meta.solo) soloIds.push(id)
+      const result = validateQuiz(quiz)
       for (const err of result.errors) {
         const loc = err.questionIndex !== undefined ? ` [Q${err.questionIndex + 1}]` : ''
         problems.push(`${id}: ${err.field}${loc}: ${err.message}`)
@@ -69,7 +73,9 @@ export function buildSite({ decksDir, outDir, publicDir, env = process.env }: Bu
   const playerHtml = resolve(out, 'index.html')
   const themed = hasPublic && existsSync(resolve(publicAbs, THEME_FILE))
   const page = (html: string) => (themed ? linkTheme(html) : html)
-  writeFileSync(playerHtml, page(applySeo(readFileSync(playerHtml, 'utf-8'), seo)))
+  const playerPage = page(applySeo(readFileSync(playerHtml, 'utf-8'), seo))
+  writeFileSync(playerHtml, playerPage)
+  writeSoloPages(out, playerPage, soloIds, deckSlugs(decks.map((d) => d.id)))
   const hostHtml = resolve(out, 'host/index.html')
   if (themed) writeFileSync(hostHtml, page(readFileSync(hostHtml, 'utf-8')))
   const manifest = JSON.stringify(decks)
@@ -77,4 +83,19 @@ export function buildSite({ decksDir, outDir, publicDir, env = process.env }: Bu
   writeFileSync(resolve(out, 'decks.json'), manifest)
   writeFileSync(resolve(out, 'hashquiz-config.js'), renderConfigScript(configFromEnv(env)))
   return decks.length
+}
+
+const NOINDEX = '<meta name="robots" content="noindex">'
+
+/**
+ * `solo/<slug>/index.html` for each solo deck: the player page, so `/solo/<slug>` links open on any static host
+ * without a rewrite rule. Game screens stay out of search results (noindex, canonical to the home page).
+ */
+function writeSoloPages(out: string, playerPage: string, soloIds: string[], slugs: Map<string, string>): void {
+  const html = playerPage.includes(NOINDEX) ? playerPage : playerPage.replace('</head>', `  ${NOINDEX}\n</head>`)
+  for (const id of soloIds) {
+    const dir = resolve(out, 'solo', slugs.get(id)!)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(resolve(dir, 'index.html'), html)
+  }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { catalogDecks, catalogEnabled, deckSlug, pagePath, renderCatalog, renderHostTagPages, renderSitemap, tagSlug } from '../src/catalog'
+import { catalogDecks, catalogEnabled, deckSlug, pagePath, renderCatalog, renderHostPages, renderSitemap, tagSlug } from '../src/catalog'
 
 const demo = readFileSync(resolve(import.meta.dirname, '../../../tests/fixtures/demo.hashquiz.md'), 'utf-8')
 const byPath = (files: { path: string; content: string }[]) => new Map(files.map((f) => [f.path, f.content]))
@@ -73,7 +73,7 @@ describe('renderCatalog', () => {
   })
 })
 
-describe('renderHostTagPages', () => {
+describe('renderHostPages', () => {
   const host = [
     '<!DOCTYPE html>',
     '<html lang="en">',
@@ -90,8 +90,13 @@ describe('renderHostTagPages', () => {
   ].join('\n')
   const entries = [{ id: 'demo/index.hashquiz.md', content: demo }]
 
-  test('one page per tag with its title, description and decks in the HTML, noindex by default', () => {
-    const files = byPath(renderHostTagPages(host, entries, { indexable: false }))
+  test('the list and one page per tag with title, description and decks in the HTML, noindex by default', () => {
+    const files = byPath(renderHostPages(host, entries, { indexable: false }))
+    const list = files.get('host/index.html')!
+    expect(list).toContain('<title>All quizzes · HashQuiz</title>')
+    expect(list).toContain('<h2>HashQuiz Demo</h2>')
+    expect(list).toContain('href="/host/tag/web"')
+    expect(list).toContain('noindex, nofollow')
     const page = files.get('host/tag/web/index.html')!
     expect(page).toContain('<title>web quizzes · HashQuiz</title>')
     expect(page).toContain('<meta name="description" content="web quizzes : HashQuiz Demo">')
@@ -103,13 +108,15 @@ describe('renderHostTagPages', () => {
   })
 
   test('HASHQUIZ_INDEXABLE lifts noindex; site URL and language add canonical and lang', () => {
-    const page = byPath(renderHostTagPages(host, entries, { siteUrl: 'https://quiz.example', lang: 'fr', indexable: true }))
-      .get('host/tag/web/index.html')!
+    const files = byPath(renderHostPages(host, entries, { siteUrl: 'https://quiz.example', lang: 'fr', indexable: true }))
+    const page = files.get('host/tag/web/index.html')!
     expect(page).not.toContain('noindex')
     expect(page).not.toContain('never a search result')
     expect(page).toContain('<html lang="fr">')
     expect(page).toContain('<link rel="canonical" href="https://quiz.example/host/tag/web">')
     expect(page).toContain('<title>Quiz sur web · HashQuiz</title>')
+    expect(files.get('host/index.html')).toContain('<link rel="canonical" href="https://quiz.example/host/">')
+    expect(files.get('host/index.html')).not.toContain('noindex')
   })
 })
 
@@ -117,6 +124,7 @@ describe('renderSitemap', () => {
   test('page paths of written files, absolute and encoded', () => {
     expect(pagePath('index.html')).toBe('/')
     expect(pagePath('quiz/demo/index.html')).toBe('/quiz/demo/')
+    expect(pagePath('host/index.html')).toBe('/host/')
     expect(pagePath('host/tag/web/index.html')).toBe('/host/tag/web')
     const xml = renderSitemap('https://hashquiz.ai', ['/', '/host/tag/web', '/host/tag/%E6%97%A5'])
     expect(xml).toContain('<loc>https://hashquiz.ai/</loc>')

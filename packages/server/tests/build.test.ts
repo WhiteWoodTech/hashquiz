@@ -114,7 +114,7 @@ describe('seo', () => {
   test('robots.txt keeps the host out and lists the sitemap only when there is one', () => {
     expect(renderRobots({ indexable: false }, false)).toContain('Disallow: /host')
     expect(renderRobots({ indexable: false }, false)).not.toContain('Allow: /host/tag/')
-    expect(renderRobots({ indexable: true }, false)).toContain('Allow: /host/tag/\nDisallow: /host')
+    expect(renderRobots({ indexable: true }, false)).toContain('Allow: /host/$\nAllow: /host/tag/\nDisallow: /host')
     expect(renderRobots({ siteUrl: 'https://hashquiz.ai', indexable: false }, false)).not.toContain('Sitemap')
     expect(renderRobots({ siteUrl: 'https://hashquiz.ai', indexable: false }, true)).toContain('Sitemap: https://hashquiz.ai/sitemap.xml')
   })
@@ -153,26 +153,28 @@ describe('buildSite search files', () => {
   })
 })
 
-describe('buildSite host tag pages', () => {
-  test.skipIf(!findWebDist())('writes host/tag/<slug>/ and lists them in the sitemap when indexable', () => {
+describe('buildSite host pages', () => {
+  test.skipIf(!findWebDist())('writes host/ and host/tag/<slug>/ pages and lists them in the sitemap when indexable', () => {
     const dir = decksDir({ 'demo/index.hashquiz.md': demo })
     const out = join(tmp, 'out-tags')
     buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_INDEXABLE: 'true', HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
     const page = readFileSync(join(out, 'host/tag/web/index.html'), 'utf-8')
     expect(page).not.toContain('noindex')
     expect(page).toContain('src="/hashquiz-config.js"')
-    expect(readFileSync(join(out, 'host/index.html'), 'utf-8')).toContain('noindex, nofollow')
+    expect(readFileSync(join(out, 'host/index.html'), 'utf-8')).not.toContain('noindex')
     const sitemap = readFileSync(join(out, 'sitemap.xml'), 'utf-8')
     expect(sitemap).toContain('<loc>https://hashquiz.ai/host/tag/web</loc>')
     expect(sitemap).toContain('<loc>https://hashquiz.ai/</loc>')
+    expect(sitemap).toContain('<loc>https://hashquiz.ai/host/</loc>')
     expect(readFileSync(join(out, 'robots.txt'), 'utf-8')).toContain('Allow: /host/tag/')
   })
 
-  test.skipIf(!findWebDist())('writes noindex tag pages and no sitemap by default', () => {
+  test.skipIf(!findWebDist())('writes noindex host pages and no sitemap by default', () => {
     const dir = decksDir({ 'demo/index.hashquiz.md': demo })
     const out = join(tmp, 'out-tags-off')
     buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
     expect(readFileSync(join(out, 'host/tag/web/index.html'), 'utf-8')).toContain('noindex, nofollow')
+    expect(readFileSync(join(out, 'host/index.html'), 'utf-8')).toContain('noindex, nofollow')
     expect(existsSync(join(out, 'sitemap.xml'))).toBe(false)
   })
 })

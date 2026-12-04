@@ -49,21 +49,23 @@ from the environment:
 | `HASHQUIZ_PLAYER_URL` | Optional player URL for the host's solo links (default: same origin) |
 | `HASHQUIZ_SITE_URL` | Public URL of the site (e.g. `https://hashquiz.ai`): canonical, `og:url`, absolute `og:image`, sitemap line of `robots.txt` |
 | `HASHQUIZ_LANG` | `<html lang>` of the player page, e.g. `fr` (default `en`) |
-| `HASHQUIZ_INDEXABLE` | `true` lets search engines index the player page and the host tag pages `/host/tag/<tag>` (default: `noindex`). The rest of the host is always `noindex` |
+| `HASHQUIZ_INDEXABLE` | `true` lets search engines index the player page and the host pages `/host/` and `/host/tag/<tag>` (default: `noindex`) |
 | `HASHQUIZ_CATALOG` | `true` writes the public quiz catalogue (below). Off by default: each deploy decides to list its decks |
 
 ### Search engines and link previews
 
 The player page ships a description, Open Graph tags and a 1200×630 `og.png`, a web app manifest and its icons.
-`build` also writes a `robots.txt` that keeps `/host` out of search engines, except its tag pages with
-`HASHQUIZ_INDEXABLE=true` (`Allow: /host/tag/`).
+`build` also writes a `robots.txt` that keeps `/host` out of search engines, except its list and tag pages with
+`HASHQUIZ_INDEXABLE=true` (`Allow: /host/$`, `Allow: /host/tag/`; the app's scripts stay disallowed, so crawlers
+index the static HTML).
 
-The host tag pages `/host/tag/<tag>` (`host/tag/<slug>/index.html`, slug as in the catalogue: `Gen AI` → `gen-ai`)
-are always written, so the links open on any static host without a rewrite rule. Each one carries the tag in its
-title and description and the deck titles and descriptions in its HTML, readable without JavaScript; never a
-question. They are `noindex` unless `HASHQUIZ_INDEXABLE=true`. Old `/host/#/tag/<tag>` links are rewritten in place.
+The host list `/host/` and the host tag pages `/host/tag/<tag>` (`host/tag/<slug>/index.html`, slug as in the
+catalogue: `Gen AI` → `gen-ai`) carry their title, description and the deck titles and descriptions in the HTML,
+readable without JavaScript; never a question. Tag pages are files, so the links open on any static host without a
+rewrite rule. They are `noindex` unless `HASHQUIZ_INDEXABLE=true`; game screens are states of the same app, never
+pages of their own. Old `/host/#/tag/<tag>` links are rewritten in place.
 
-With `HASHQUIZ_SITE_URL` set, `build` writes a `sitemap.xml` of the indexable pages: the home page and the host tag
+With `HASHQUIZ_SITE_URL` set, `build` writes a `sitemap.xml` of the indexable pages: the home page and the host
 pages with `HASHQUIZ_INDEXABLE=true`, the catalogue pages with `HASHQUIZ_CATALOG=true`.
 
 Files in `public/` (or the folder given with `--public`) are copied to the site root last, so a decks repository

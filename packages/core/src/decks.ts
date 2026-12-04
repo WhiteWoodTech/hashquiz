@@ -18,6 +18,8 @@ export interface DeckManifestEntry {
 export interface LoadedDeck {
   /** Manifest id (path relative to the decks folder). */
   id: string
+  /** URL slug, unique in the manifest (`deckSlugs`): `/solo/<slug>`, `/quiz/<slug>/`. */
+  slug: string
   /** Display name: the quiz title, or the id when untitled. */
   name: string
   /** Content hash (`deckVersion`), used to tag stored solo runs. */
@@ -35,13 +37,40 @@ export function deckVersion(content: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0')
 }
 
+const slugify = (s: string): string =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+/** URL-safe slug of a manifest id: `Docker Basics/index.hashquiz.md` → `docker-basics`, `me/quiz.hashquiz.md` → `me/quiz`. */
+export function deckSlug(id: string): string {
+  const path = id.replace(/(^|\/)index\.hashquiz\.md$/, '').replace(/\.hashquiz\.md$/, '')
+  return path.split('/').map(slugify).filter(Boolean).join('/') || 'quiz'
+}
+
+/**
+ * Unique slugs for the manifest ids, independent of their order: ids are taken alphabetically and a slug already
+ * used (or `tag`, the catalogue's tag pages) gets `-2`, `-3`… Same result in the player, the host and `hashquiz build`.
+ */
+export function deckSlugs(ids: readonly string[]): Map<string, string> {
+  const used = new Set<string>()
+  const slugs = new Map<string, string>()
+  for (const id of [...new Set(ids)].sort()) {
+    const base = deckSlug(id)
+    let slug = base
+    for (let i = 2; used.has(slug) || slug === 'tag'; i++) slug = `${base}-${i}`
+    used.add(slug)
+    slugs.set(id, slug)
+  }
+  return slugs
+}
+
 /** Parses manifest entries, skipping (and logging) the ones that fail to parse; sorted by name. */
 export function toDecks(entries: DeckManifestEntry[]): LoadedDeck[] {
+  const slugs = deckSlugs(entries.map((e) => e.id))
   return entries
     .flatMap(({ id, content }) => {
       try {
         const quiz = parseQuizFile(content)
-        return [{ id, name: quiz.meta.title || id, version: deckVersion(content), quiz }]
+        return [{ id, slug: slugs.get(id)!, name: quiz.meta.title || id, version: deckVersion(content), quiz }]
       } catch (e) {
         console.error(`Skipping deck ${id}:`, e)
         return []

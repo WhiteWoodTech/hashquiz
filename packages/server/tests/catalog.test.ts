@@ -53,7 +53,7 @@ describe('renderCatalog', () => {
     expect(deck).toContain('"@type":"Quiz"')
     expect(deck).not.toContain('acceptedAnswer')
     // Solo decks link to the player's solo route.
-    expect(deck).toContain('href="/#/solo/demo%2Findex.hashquiz.md"')
+    expect(deck).toContain('href="/solo/demo"')
   })
 
   test('site URL adds canonical links and a sitemap; French labels with HASHQUIZ_LANG=fr', () => {

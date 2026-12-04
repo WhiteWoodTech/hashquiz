@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { deckInfo, deckVersion, fetchDecks, toDecks, type BrowsableDeck } from '../src/decks'
+import { deckInfo, deckSlug, deckSlugs, deckVersion, fetchDecks, toDecks, type BrowsableDeck } from '../src/decks'
 
 const quiz = (title: string) => `---
 title: ${title}
@@ -16,13 +16,30 @@ timer: 20
 - [ ] B
 `
 
+describe('deck slugs', () => {
+  test('drop the file name and keep folders, URL-safe', () => {
+    expect(deckSlug('tech-rocks-jour-1/index.hashquiz.md')).toBe('tech-rocks-jour-1')
+    expect(deckSlug('maxime-lenne/my-quiz/index.hashquiz.md')).toBe('maxime-lenne/my-quiz')
+    expect(deckSlug('Cours Été/Intro Docker.hashquiz.md')).toBe('cours-ete/intro-docker')
+  })
+  test('are unique whatever the manifest order', () => {
+    const ids = ['A/index.hashquiz.md', 'a/index.hashquiz.md', 'tag/index.hashquiz.md']
+    const slugs = deckSlugs(ids)
+    expect([...slugs.values()].sort()).toEqual(['a', 'a-2', 'tag-2'])
+    expect(deckSlugs([...ids].reverse())).toEqual(slugs)
+  })
+})
+
 describe('toDecks', () => {
   test('keeps the manifest id, names by title, sorts by name', () => {
     const decks = toDecks([
       { id: 'b/index.hashquiz.md', content: quiz('Beta') },
       { id: 'a/index.hashquiz.md', content: quiz('Alpha') },
     ])
-    expect(decks.map(d => [d.id, d.name])).toEqual([['a/index.hashquiz.md', 'Alpha'], ['b/index.hashquiz.md', 'Beta']])
+    expect(decks.map(d => [d.id, d.slug, d.name])).toEqual([
+      ['a/index.hashquiz.md', 'a', 'Alpha'],
+      ['b/index.hashquiz.md', 'b', 'Beta'],
+    ])
   })
   test('version is the content hash', () => {
     const content = quiz('X')

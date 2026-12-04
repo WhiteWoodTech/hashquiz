@@ -26,7 +26,8 @@ export async function loadSoloDecks(): Promise<LoadedDeck[]> {
   return soloDecks(await loadDecks())
 }
 
-/** A deck by manifest id; rejects when the manifest cannot be loaded. */
-export async function findDeck(id: string): Promise<LoadedDeck | undefined> {
-  return (await loadDecks()).find(d => d.id === id)
+/** A deck by manifest id or URL slug; rejects when the manifest cannot be loaded. */
+export async function findDeck(key: string): Promise<LoadedDeck | undefined> {
+  const decks = await loadDecks()
+  return decks.find(d => d.id === key) ?? decks.find(d => d.slug === key)
 }

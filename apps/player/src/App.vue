@@ -31,13 +31,15 @@ import { BrandLogo, FxBackdrop } from '@hashquiz/ui'
 import { useGameStore } from './stores/game'
 import { useSoloStore } from './stores/solo'
 import { loadSoloDeps } from './solo/load-deps'
-import { parseSoloHash } from './solo/route'
+import { deckSlug } from '@hashquiz/core/decks'
+import { findDeck } from './solo/decks'
+import { parseLegacySoloHash, parseSoloPath, soloPath } from './solo/route'
 import JoinView     from './views/JoinView.vue'
 import LobbyView    from './views/LobbyView.vue'
 import QuestionView from './views/QuestionView.vue'
 import PodiumView   from './views/PodiumView.vue'
 
-// Solo screens (and the deck list, decks.json) load only on a `#/solo/<deckId>` route.
+// Solo screens (and the deck list, decks.json) load only on a `/solo/<slug>` route.
 const SoloIntroView    = defineAsyncComponent(() => import('./views/SoloIntroView.vue'))
 const SoloQuestionView = defineAsyncComponent(() => import('./views/SoloQuestionView.vue'))
 const SoloEndView      = defineAsyncComponent(() => import('./views/SoloEndView.vue'))
@@ -47,9 +49,19 @@ const solo = useSoloStore()
 const soloDeckId = ref<string | null>(null)
 const soloReady = ref(false)
 
-/** Follows the hash; `reopen` restarts the current solo deck even when the hash is unchanged. */
+/** Rewrites an old `#/solo/<deck id>` link to its `/solo/<slug>` path, in place (no history entry). */
+async function upgradeLegacyLink(): Promise<void> {
+  const key = parseLegacySoloHash(location.hash)
+  if (key === null) return
+  const deck = await findDeck(key).catch(() => undefined)
+  history.replaceState(null, '', soloPath(deck?.slug ?? deckSlug(key)))
+}
+
+/** Follows the path; `reopen` restarts the current solo deck even when the path is unchanged. */
 async function syncRoute(reopen = false) {
-  const deckId = parseSoloHash(location.hash)?.deckId ?? null
+  await upgradeLegacyLink()
+  // The store opens a deck by manifest id or slug (findDeck), and keys runs and leaderboards by its id.
+  const deckId = parseSoloPath(location.pathname)?.slug ?? null
   if (deckId === soloDeckId.value && !reopen) return
   if (soloDeckId.value !== null) solo.abandon()
   soloDeckId.value = deckId
@@ -73,16 +85,18 @@ function onPageHide() {
 function onPageShow(e: PageTransitionEvent) {
   if (e.persisted) void syncRoute(true)
 }
-const onHashChange = () => { void syncRoute() }
+const onRouteChange = () => { void syncRoute() }
 
 onMounted(() => {
   void syncRoute()
-  window.addEventListener('hashchange', onHashChange)
+  window.addEventListener('popstate', onRouteChange)
+  window.addEventListener('hashchange', onRouteChange)
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('pageshow', onPageShow)
 })
 onUnmounted(() => {
-  window.removeEventListener('hashchange', onHashChange)
+  window.removeEventListener('popstate', onRouteChange)
+  window.removeEventListener('hashchange', onRouteChange)
   window.removeEventListener('pagehide', onPageHide)
   window.removeEventListener('pageshow', onPageShow)
 })

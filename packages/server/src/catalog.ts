@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseQuizFile, type Quiz } from '@hashquiz/parser'
+import { deckSlug, deckSlugs } from '@hashquiz/core/decks'
 import type { SeoSettings } from './seo'
 
 /**
@@ -74,30 +75,20 @@ export function catalogEnabled(env: Record<string, string | undefined>): boolean
 }
 
 const slugify = (s: string): string =>
-  s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-/** URL-safe slug of a manifest id: `Docker Basics/index.hashquiz.md` → `docker-basics`. */
-export function deckSlug(id: string): string {
-  const path = id.replace(/(^|\/)index\.hashquiz\.md$/, '').replace(/\.hashquiz\.md$/, '')
-  return path.split('/').map(slugify).filter(Boolean).join('/') || 'quiz'
-}
+export { deckSlug }
 
 /** URL-safe slug of a tag: `Gen AI` → `gen-ai`; a tag with no ASCII letter or digit is percent-encoded. */
 export const tagSlug = (tag: string): string => slugify(tag) || encodeURIComponent(tag.toLowerCase())
 
 /** Parses the manifest into catalogue decks with unique slugs, sorted by title. */
 export function catalogDecks(entries: { id: string; content: string }[]): CatalogDeck[] {
-  const used = new Set<string>()
+  // Same slugs as the player's `/solo/<slug>` route (deckSlugs in @hashquiz/core).
+  const slugs = deckSlugs(entries.map((e) => e.id))
   return entries
-    .map(({ id, content }) => ({ id, quiz: parseQuizFile(content) }))
+    .map(({ id, content }) => ({ id, slug: slugs.get(id)!, quiz: parseQuizFile(content) }))
     .sort((a, b) => (a.quiz.meta.title || a.id).localeCompare(b.quiz.meta.title || b.id))
-    .map(({ id, quiz }) => {
-      const base = deckSlug(id)
-      let slug = base
-      for (let i = 2; used.has(slug) || slug === 'tag'; i++) slug = `${base}-${i}`
-      used.add(slug)
-      return { id, slug, quiz }
-    })
 }
 
 const esc = (s: string): string =>
@@ -270,7 +261,7 @@ export function renderCatalog(decks: CatalogDeck[], seo: SeoSettings): CatalogFi
     const description = (meta.description ?? '').trim() || `${title} · ${t.questions(questions.length)}`
     const path = `/quiz/${d.slug}/`
     const actions = `<div class="actions"><a class="btn" href="/host/">${esc(t.host)}</a>${
-      meta.solo ? `<a class="btn alt" href="/#/solo/${encodeURIComponent(d.id)}">${esc(t.playSolo)}</a>` : ''
+      meta.solo ? `<a class="btn alt" href="/solo/${d.slug}">${esc(t.playSolo)}</a>` : ''
     }</div>`
     const header = `<h1>${esc(title)}</h1>\n${meta.description ? `<p class="intro">${esc(meta.description.trim())}</p>\n` : ''}${metaLine(ctx, d.quiz)}\n${
       meta.author ? `<p>${esc(t.by)} ${esc(meta.author)}</p>\n` : ''

@@ -23,7 +23,7 @@
 
     <div class="solo-end__actions">
       <button class="solo-btn hq-press" @click="solo.playAgain()">Rejouer</button>
-      <a class="solo-btn solo-btn--ghost hq-press" :href="MENU_HASH">Menu</a>
+      <a class="solo-btn solo-btn--ghost hq-press" :href="MENU_PATH" @click="followLink">Menu</a>
       <button class="solo-btn solo-btn--ghost hq-press" @click="share">Partager</button>
     </div>
     <p v-if="shareNote" class="solo-end__share-note" role="status">{{ shareNote }}</p>
@@ -38,7 +38,7 @@
 import { ref } from 'vue'
 import { useSoloStore } from '../stores/solo'
 import { formatDuration } from '../solo/format'
-import { MENU_HASH } from '../solo/route'
+import { followLink, MENU_PATH } from '../solo/route'
 import { shareQuiz, shareText, shareUrl } from '../solo/share'
 import SoloLeaderboard from '../components/SoloLeaderboard.vue'
 import LeadForm from '../components/LeadForm.vue'
@@ -55,7 +55,7 @@ async function share() {
   const outcome = await shareQuiz({
     title,
     text: shareText({ title, score: solo.score, rank: solo.myRank }),
-    url: shareUrl(d.id, location),
+    url: shareUrl(d.slug, location),
   }, navigator)
   shareNote.value = outcome === 'copied' || outcome === 'failed' ? SHARE_NOTES[outcome] : ''
 }

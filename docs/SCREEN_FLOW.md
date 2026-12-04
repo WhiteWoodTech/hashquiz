@@ -87,7 +87,7 @@ PlayerPhase: 'join' → 'lobby' → 'question' → 'podium' (→ 'lobby' on game
 
 | Phase | Trigger | View | Actions |
 |-------|---------|------|---------|
-| `join` | Initial load | `JoinView` | Enter join code, pseudo, email. Below the form, when solo is available (local transport, or Supabase credentials set), « Ou jouez en solo » lists the solo decks of the runtime `decks.json` (`SoloCatalog`, lazy-loaded chunk; hidden while loading, on error or without solo decks); each card links to `#/solo/<deckId>` |
+| `join` | Initial load | `JoinView` | Enter join code, pseudo, email. Below the form, when solo is available (local transport, or Supabase credentials set), « Ou jouez en solo » lists the solo decks of the runtime `decks.json` (`SoloCatalog`, lazy-loaded chunk; hidden while loading, on error or without solo decks); each card links to `/solo/<slug>` (in-app navigation, no page load) |
 | `lobby` | `player_joined` (own join confirmed), or `game_reset` from the podium | `LobbyView` | Grey HashQuiz logo top left, quiz card (same look as the host lobby, compact on phones), dot hourglass (`FxHourglass`) with "Waiting for the host…", and the room constellation (`FxLobby`) |
 | `question` | `question_started` received | `QuestionView` | Answer grid + countdown; once `answer_revealed` arrives, a result block replaces the countdown at the top (verdict constellation, total score, rank, points gained, speed); no tinted background, the shared `FxBackdrop` dust stays |
 | `podium` | `game_ended` received | `PodiumView` | Final rank + score, animated podium (`FxPodium`) |
@@ -147,8 +147,11 @@ After each reveal the store computes the player's rank with `rankOf(scores, play
 
 ## Player App — Solo
 
-**Tech:** same SPA, entered through the hash route `#/solo/<deckId>` (`deckId` URL-encoded, the manifest id shared
-with the host: path relative to the decks folder),
+**Tech:** same SPA, entered through the path `/solo/<slug>` (history routing). The slug is the deck folder path
+without `index.hashquiz.md`, made URL-safe and unique (`deckSlugs` in `@hashquiz/core/decks`, also used by the
+`/quiz/<slug>/` catalogue); runs and leaderboards stay keyed by the manifest id. `hashquiz build` writes a noindex
+copy of the player page at `solo/<slug>/index.html` for each solo deck, so the path opens on any static host without a
+rewrite rule. Old `#/solo/<url-encoded deck id>` links are rewritten in place to `/solo/<slug>`. Entered
 from the solo list on the player home (`JoinView`) or the « Jouer en solo » link on host deck cards.
 Solo runs on the backend of the runtime `transport`: the `hashquiz dev` server in local mode (SQLite,
 port 3030), Supabase otherwise; no host, no join code. The hosted-room phases above are unchanged.
@@ -161,9 +164,9 @@ SoloPhase: 'loading' → 'unavailable' | 'intro' → 'question' → 'revealed' �
 
 | Phase | Trigger | View | Actions |
 |-------|---------|------|---------|
-| `loading` | Hash `#/solo/<deckId>`, while the deck list (`/decks.json`) loads | `SoloIntroView` | « Chargement du quiz… » |
+| `loading` | Path `/solo/<slug>`, while the deck list (`/decks.json`) loads | `SoloIntroView` | « Chargement du quiz… » |
 | `unavailable` | Unknown or non-solo deck id, deck list load error, or solo not available (Supabase transport without credentials); also when no question is served (e.g. a `max-time` budget no question fits) or the presence channel cannot open | `SoloIntroView` | Short "quiz not available" message |
-| `intro` | Hash `#/solo/<deckId>` on a solo deck | `SoloIntroView` | Quiz card (with the **plays** count, the deck's finished runs), pseudo field (no email), **Commencer**, leaderboard (`SoloLeaderboard`: live players "en cours" + past runs) |
+| `intro` | Path `/solo/<slug>` on a solo deck | `SoloIntroView` | Quiz card (with the **plays** count, the deck's finished runs), pseudo field (no email), **Commencer**, leaderboard (`SoloLeaderboard`: live players "en cours" + past runs) |
 | `question` | Start, or **Suivant** | `SoloQuestionView` | Answer grid + countdown (the question `timer`); **Valider** makes the answer final when it is not a one-tap case |
 | `revealed` | Final answer or timeout | `SoloQuestionView` | Correction (verdict, correct answers, explanation, points, running score, place among the players in progress: « 2e sur 3 joueurs en cours », by current score, ties shared), live players on this quiz, **Suivant** (no auto-advance) |
 | `end` | Last correction passed | `SoloEndView` | Score, total time, rank, full leaderboard with own row highlighted, **Rejouer** (new run, new row) and **Menu** beside it (hash `#/`: back to the player home, `JoinView` + solo list), **Partager** (native share sheet with score, rank and the deck's solo link; otherwise copies them to the clipboard, « Lien copié ! »), HashQuiz interest form (`LeadForm`) |
@@ -171,7 +174,7 @@ SoloPhase: 'loading' → 'unavailable' | 'intro' → 'question' → 'revealed' �
 ### Solo Flow Diagram
 
 ```
-[Open #/solo/<deckId>]
+[Open /solo/<slug>]
         │
         ▼
   ┌──────────────┐

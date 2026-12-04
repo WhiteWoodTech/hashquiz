@@ -1,22 +1,22 @@
 <template>
   <div class="join">
-    <p class="join__sub">Enter the game code to join</p>
+    <p class="join__sub">Entrez le code de la partie pour la rejoindre</p>
 
     <div class="join__form">
       <input
         v-model="code"
         class="hq-input"
-        placeholder="Game code (e.g. ABC123)"
+        placeholder="Code de la partie (ex. ABC123)"
         style="text-transform:uppercase;letter-spacing:0.12em"
         maxlength="8"
       />
-      <input v-model="pseudo" class="hq-input" placeholder="Your name" maxlength="20" />
-      <input v-model="email"  class="hq-input" type="email" placeholder="Email (optional)" />
+      <input v-model="pseudo" class="hq-input" placeholder="Votre pseudo" maxlength="20" />
+      <input v-model="email"  class="hq-input" type="email" placeholder="Email (facultatif)" />
 
       <p v-if="game.connectError" class="join__error">{{ game.connectError }}</p>
 
       <button class="hq-btn-primary hq-press" :disabled="!code.trim() || !pseudo.trim()" @click="joinGame">
-        Join Game
+        Rejoindre la partie
       </button>
     </div>
 

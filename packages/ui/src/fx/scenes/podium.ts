@@ -1,4 +1,5 @@
-import { clamp01, dot, glow, line, spacedText } from '../draw'
+import { clamp01, dot, glow, spacedText } from '../draw'
+import { type Burst, BURST_N, drawBursts, fireBurst, FIREWORK_GAP, rand } from '../fireworks'
 import { PODIUM_SLOTS, podiumDots } from '../layout'
 import type { Frame, Scene } from '../loop'
 
@@ -23,25 +24,6 @@ interface SwarmDot {
   r: number
 }
 
-interface Spark {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  a: number
-}
-
-/** One firework: an expanding ring and a gerbe of sparks from (x, y). */
-interface Burst {
-  x: number
-  y: number
-  at: number
-  /** Relative size (1 = the winner's burst). */
-  scale: number
-  color: string
-  sparks: Spark[]
-}
-
 interface PodiumScene {
   dots: SwarmDot[]
   counts: number[]
@@ -59,17 +41,10 @@ export const FORM_AT = [5, 3.3, 1.6]
 export const LABEL_DELAY = 0.9
 /** Seconds between the 1st column forming and the burst. */
 export const BURST_DELAY = 1.2
-/** Seconds between two looping fireworks (min, max). */
-export const FIREWORK_GAP: [number, number] = [0.8, 1.6]
-/** Upper bound on live sparks, to stay smooth on large games. */
-export const MAX_SPARKS = 250
-const RING_DURATION = 1.4
 /** Dots per row in a column. */
 const COLS = 5
-const BURST_N = 70
 const BASE_Y = 0.74
 
-const rand = (a: number, b: number): number => a + Math.random() * (b - a)
 const ease = (v: number): number => 1 - Math.pow(1 - clamp01(v), 3)
 
 /** Dot spacing within a column, sized from the canvas so that 45 dots stay readable at 1080p. */
@@ -159,17 +134,8 @@ export const podiumScene: Scene<PodiumScene, PodiumScoreProps> = {
     }
 
     if (first && !reduced) {
-      const live = (): number => s.bursts.reduce((n, b) => n + b.sparks.length, 0)
-      const fire = (x: number, y: number, scale: number, color: string, n: number): void => {
-        const count = Math.min(Math.round(n), MAX_SPARKS - live())
-        if (count <= 0) return
-        const sparks = Array.from({ length: count }, () => {
-          const a = rand(0, Math.PI * 2)
-          const v = rand(60, 200) * Math.max(h / 1080, 0.5) * 1.6 * scale
-          return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40 * scale, a: 1 }
-        })
-        s.bursts.push({ x, y, at: t, scale, color, sparks })
-      }
+      const fire = (x: number, y: number, scale: number, color: string, n: number): void =>
+        fireBurst(f, s.bursts, x, y, scale, color, n)
       if (!s.fired && t > form(0) + BURST_DELAY) {
         fire(slotX(0), topOf(0) - h * 0.02, 1, theme.accent, BURST_N)
         s.fired = true
@@ -184,30 +150,7 @@ export const podiumScene: Scene<PodiumScene, PodiumScoreProps> = {
         fire(rand(w * 0.15, w * 0.85), rand(h * 0.2, Math.max(h * 0.22, top)), scale, color, BURST_N * scale * 0.8)
         s.nextAt = t + rand(...FIREWORK_GAP)
       }
-      for (const b of s.bursts) {
-        const u = (t - b.at) / RING_DURATION
-        if (u < 1) {
-          // Looping fireworks get a tighter ring than the winner's burst.
-          const rr = ease(u) * h * (b.scale < 1 ? 0.28 : 0.4) * b.scale
-          const steps = 48
-          for (let i = 0; i < steps; i++) {
-            const a0 = (i / steps) * Math.PI * 2
-            const a1 = ((i + 1) / steps) * Math.PI * 2
-            line(f, b.x + Math.cos(a0) * rr, b.y + Math.sin(a0) * rr, b.x + Math.cos(a1) * rr, b.y + Math.sin(a1) * rr, 2.5 * (1 - u), 1.5, b.color)
-          }
-        }
-        for (const p of b.sparks) {
-          // Light gravity, drag, fade.
-          p.x += p.vx * dt
-          p.y += p.vy * dt
-          p.vx *= 0.97
-          p.vy = p.vy * 0.97 + 30 * dt
-          p.a -= dt * 0.4
-          if (p.a > 0) dot(f, p.x, p.y, radius * 0.9 * Math.max(b.scale, 0.7), p.a, b.color)
-        }
-        b.sparks = b.sparks.filter((p) => p.a > 0)
-      }
-      s.bursts = s.bursts.filter((b) => b.sparks.length > 0 || t - b.at < RING_DURATION)
+      s.bursts = drawBursts(f, s.bursts, radius)
     }
 
     // Rank figures above each column.

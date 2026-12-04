@@ -55,10 +55,16 @@ hashquiz/
 │           │   ├── deps.ts          # Picks the SoloBackend from the runtime transport (local or Supabase)
 │           │   ├── format.ts        # Time formatting
 │           │   └── solo.css
+│           ├── links.ts             # GitHub repository and hashquiz.dev URLs
 │           ├── components/
+│           │   ├── AppHeader.vue    # Fixed header, logo linking to the player home
+│           │   ├── AppFooter.vue    # « Made with ❤️ and HashQuiz » (hashquiz.dev) + GitHub icon
+│           │   ├── AppIcon.vue      # Small SVG icons (replay, home, share, github, star)
 │           │   ├── SoloCatalog.vue  # « Ou jouez en solo » list under the join form (lazy chunk), "Créer mon quiz" card first
 │           │   ├── SoloLeaderboard.vue # Live players + past runs
-│           │   └── LeadForm.vue     # "Create my quiz" form: email, segment, founders offer
+│           │   ├── CreateQuizCard.vue # "Créer mon quiz" teaser that opens LeadForm (gallery, end screen)
+│           │   ├── CodeQuizCard.vue # « Dès à présent : codez vos propres quiz » + GitHub star button (end screen)
+│           │   └── LeadForm.vue     # "Create my quiz" form: email, segment, consent
 │           └── views/
 │               ├── JoinView.vue     # Join code + pseudo/email form
 │               ├── LobbyView.vue    # Waiting room
@@ -153,6 +159,7 @@ hashquiz/
 │   │       ├── FxReveal.vue         # Vote particles falling into answer columns
 │   │       ├── FxVerdict.vue        # Player verdict (check / cross particles)
 │   │       ├── FxPodium.vue         # Animated top-3 podium
+│   │       ├── FxFireworks.vue      # Podium fireworks alone (solo end screen)
 │   │       ├── fx/                  # Canvas engine shared by the Fx components
 │   │       │   ├── loop.ts          # rAF loop, reduced motion, visibility pause
 │   │       │   ├── draw.ts          # Drawing primitives (dots, glow, dust)

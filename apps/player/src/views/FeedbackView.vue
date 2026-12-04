@@ -8,8 +8,8 @@
       <p class="feedback__icon">✗</p>
       <p class="feedback__delta">+0 pts</p>
     </div>
-    <p class="feedback__total">Total: <strong>{{ game.totalScore }} pts</strong></p>
-    <p class="feedback__wait">Waiting for next question…</p>
+    <p class="feedback__total">Total : <strong>{{ game.totalScore }} pts</strong></p>
+    <p class="feedback__wait">En attente de la question suivante…</p>
   </div>
 </template>
 

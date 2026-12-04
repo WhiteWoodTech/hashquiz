@@ -154,7 +154,7 @@ export const useGameStore = defineStore('game', () => {
     const url = config.supabaseUrl
     const anonKey = config.supabaseAnonKey
     if (!url || !anonKey) {
-      connectError.value = 'Missing Supabase credentials'
+      connectError.value = 'Identifiants Supabase manquants'
       return
     }
     mode = 'supabase'
@@ -191,7 +191,7 @@ export const useGameStore = defineStore('game', () => {
       const list = transport!.presence.list(channelName)
       const hostPresent = list.some(p => p.id === HOST_PRESENCE_ID)
       if (!hostPresent) {
-        connectError.value = 'No game found for this code'
+        connectError.value = 'Aucune partie trouvée pour ce code'
         status.value = 'offline'
       } else {
         if (phase.value === 'join') phase.value = 'lobby'
@@ -216,7 +216,7 @@ export const useGameStore = defineStore('game', () => {
     ws = socket
     socket.onerror = () => {
       if (!isRejoin) {
-        connectError.value = 'Connection failed — check the join code and try again'
+        connectError.value = 'Connexion impossible : vérifiez le code et réessayez'
       }
     }
     socket.onopen = () => {

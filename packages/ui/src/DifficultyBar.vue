@@ -15,9 +15,9 @@
       />
     </div>
     <p class="diff-bar__legend">
-      <span class="diff-bar__dot diff-bar__dot--easy" />easy {{ distribution.easy }}%
-      <span class="diff-bar__dot diff-bar__dot--medium" />medium {{ distribution.medium }}%
-      <span class="diff-bar__dot diff-bar__dot--hard" />hard {{ distribution.hard }}%
+      <span class="diff-bar__dot diff-bar__dot--easy" />facile {{ distribution.easy }}%
+      <span class="diff-bar__dot diff-bar__dot--medium" />moyen {{ distribution.medium }}%
+      <span class="diff-bar__dot diff-bar__dot--hard" />difficile {{ distribution.hard }}%
     </p>
   </div>
 </template>

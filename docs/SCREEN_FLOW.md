@@ -83,12 +83,16 @@ hidden when the browser does not support the Fullscreen API.
 PlayerPhase: 'join' → 'lobby' → 'question' → 'podium' (→ 'lobby' on game_reset)
 ```
 
+Every player screen sits under a fixed header (`AppHeader`) whose HashQuiz logo links to the home `/` (in-app; no
+effect during a hosted game, already on `/`). The home and the solo screens end with a footer: « Made with ❤️ and
+HashQuiz » (link to hashquiz.dev) and a GitHub icon.
+
 ### Screen Transitions
 
 | Phase | Trigger | View | Actions |
 |-------|---------|------|---------|
 | `join` | Initial load | `JoinView` | Enter join code, pseudo, email. Below the form, when solo is available (local transport, or Supabase credentials set), « Ou jouez en solo » lists the solo decks of the runtime `decks.json` (`SoloCatalog`, lazy-loaded chunk; hidden while loading, on error or without solo decks); each card links to `/solo/<slug>` (in-app navigation, no page load) |
-| `lobby` | `player_joined` (own join confirmed), or `game_reset` from the podium | `LobbyView` | Grey HashQuiz logo top left, quiz card (same look as the host lobby, compact on phones), dot hourglass (`FxHourglass`) with "Waiting for the host…", and the room constellation (`FxLobby`) |
+| `lobby` | `player_joined` (own join confirmed), or `game_reset` from the podium | `LobbyView` | Quiz card (same look as the host lobby, compact on phones), dot hourglass (`FxHourglass`) with « En attente de l’animateur… », and the room constellation (`FxLobby`) |
 | `question` | `question_started` received | `QuestionView` | Answer grid + countdown; once `answer_revealed` arrives, a result block replaces the countdown at the top (verdict constellation, total score, rank, points gained, speed); no tinted background, the shared `FxBackdrop` dust stays |
 | `podium` | `game_ended` received | `PodiumView` | Final rank + score, animated podium (`FxPodium`) |
 
@@ -106,7 +110,7 @@ PlayerPhase: 'join' → 'lobby' → 'question' → 'podium' (→ 'lobby' on game
          │ ◄── player_joined (own confirmation)
          ▼
   ┌─────────────┐
-  │  LobbyView  │  "Waiting for host…" + player count
+  │  LobbyView  │  « En attente de l’animateur… » + player count
   └──────┬──────┘
          │ ◄── question_started
          ▼
@@ -169,7 +173,7 @@ SoloPhase: 'loading' → 'unavailable' | 'intro' → 'question' → 'revealed' �
 | `intro` | Path `/solo/<slug>` on a solo deck | `SoloIntroView` | Quiz card (with the **plays** count, the deck's finished runs), pseudo field (no email), **Commencer**, leaderboard (`SoloLeaderboard`: live players "en cours" + past runs) |
 | `question` | Start, or **Suivant** | `SoloQuestionView` | Answer grid + countdown (the question `timer`); **Valider** makes the answer final when it is not a one-tap case |
 | `revealed` | Final answer or timeout | `SoloQuestionView` | Correction (verdict, correct answers, explanation, points, running score, place among the players in progress: « 2e sur 3 joueurs en cours », by current score, ties shared), live players on this quiz, **Suivant** (no auto-advance) |
-| `end` | Last correction passed | `SoloEndView` | Score, total time, rank, full leaderboard with own row highlighted, **Rejouer** (new run, new row) and **Menu** beside it (hash `#/`: back to the player home, `JoinView` + solo list), **Partager** (native share sheet with score, rank and the deck's solo link; otherwise copies them to the clipboard, « Lien copié ! »), HashQuiz interest form (`LeadForm`) |
+| `end` | Last correction passed | `SoloEndView` | Fireworks behind the page (`FxFireworks`, about 10 s), score, total time, rank, three small icon buttons: **Rejouer** (↻, new run, new row), **Accueil** (🏠, the main one, larger and filled: back to the player home `/`, `JoinView` + solo list) and **Partager** (native share sheet with score, rank and the deck's solo link; otherwise copies them to the clipboard, « Lien copié ! »), full leaderboard with own row highlighted, the « Créer mon quiz » card of the home (opens `LeadForm`: SaaS coming soon, creation already possible with the GitHub library) and a « Dès à présent : codez vos propres quiz » card with a GitHub star button |
 
 ### Solo Flow Diagram
 
@@ -194,9 +198,9 @@ SoloPhase: 'loading' → 'unavailable' | 'intro' → 'question' → 'revealed' �
          ▼
   ┌──────────────┐
   │ SoloEnd      │  Run saved (local server, RPC or Edge Function), score, time, rank,
-  │              │  leaderboard, [Rejouer] [Menu] [Partager], HashQuiz form
+  │              │  [↻] [🏠] [Partager], leaderboard, « Créer mon quiz », « Codez vos quiz »
   └──────────────┘
-         │ [Menu] → #/ → JoinView (solo list)
+         │ [🏠] or header logo → / → JoinView (solo list)
 ```
 
 ### Answer finality

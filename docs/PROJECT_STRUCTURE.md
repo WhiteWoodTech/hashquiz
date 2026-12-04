@@ -63,7 +63,7 @@ hashquiz/
 │           │   ├── SoloCatalog.vue  # « Ou jouez en solo » list under the join form (lazy chunk), "Créer mon quiz" card first
 │           │   ├── SoloLeaderboard.vue # Live players + past runs
 │           │   ├── CreateQuizCard.vue # "Créer mon quiz" teaser that opens LeadForm (gallery, end screen)
-│           │   ├── CodeQuizCard.vue # « Dès à présent : codez vos propres quiz » + GitHub star button (end screen)
+│           │   ├── CodeQuizCard.vue # Collapsed « Dès à présent : codez vos propres quiz » card, GitHub star button on click (end screen)
 │           │   └── LeadForm.vue     # "Create my quiz" form: email, segment, consent
 │           └── views/
 │               ├── JoinView.vue     # Join code + pseudo/email form

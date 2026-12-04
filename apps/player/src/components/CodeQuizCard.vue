@@ -1,5 +1,16 @@
 <template>
-  <section class="code-card" aria-labelledby="code-card-title">
+  <button
+    v-if="!open"
+    type="button"
+    class="code-card code-card--teaser"
+    :aria-expanded="open"
+    @click="reveal"
+  >
+    <span class="code-card__badge">Dès à présent</span>
+    <span class="code-card__title">Codez vos propres quiz</span>
+    <span class="code-card__skeleton" aria-hidden="true"><i /><i /><i /></span>
+  </button>
+  <section v-else class="code-card" aria-labelledby="code-card-title">
     <span class="code-card__badge">Dès à présent</span>
     <h3 id="code-card-title" class="code-card__title">Codez vos propres quiz</h3>
     <p class="code-card__text">
@@ -20,13 +31,17 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { REPO_API_URL, REPO_URL } from '../links'
 
-// Star count from the public GitHub API; hidden when it does not answer (rate limit, offline).
+// Collapsed like the "Créer mon quiz" card: the text and the star button show on click.
+const open = ref(false)
+
+// Star count from the public GitHub API, read on open; hidden when it does not answer (rate limit, offline).
 const stars = ref<number | null>(null)
-onMounted(async () => {
+async function reveal() {
+  open.value = true
   try {
     const res = await fetch(REPO_API_URL, { headers: { Accept: 'application/vnd.github+json' } })
     if (!res.ok) return
@@ -35,7 +50,7 @@ onMounted(async () => {
   } catch {
     // Best effort only.
   }
-})
+}
 </script>
 
 <style scoped>
@@ -44,11 +59,21 @@ onMounted(async () => {
   padding: 1rem; background: var(--hq-surface);
   border: 1px solid var(--hq-border); border-radius: var(--hq-radius);
 }
+.code-card--teaser {
+  font: inherit; color: var(--hq-text); text-align: left; cursor: pointer;
+  border-style: dashed; transition: border-color 0.15s;
+}
+.code-card--teaser:hover { border-color: var(--hq-accent); }
+.code-card--teaser:focus-visible { outline: 2px solid var(--hq-accent); outline-offset: 3px; }
+.code-card__skeleton { display: flex; flex-direction: column; gap: 0.35rem; width: 100%; }
+.code-card__skeleton i { display: block; height: 0.5rem; background: var(--hq-border); border-radius: 2px; }
+.code-card__skeleton i:nth-child(2) { width: 80%; }
+.code-card__skeleton i:nth-child(3) { width: 55%; }
 .code-card__badge {
   font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em;
-  padding: 0.1rem 0.4rem; background: var(--hq-correct); color: var(--hq-bg); border-radius: 2px; font-weight: 600;
+  padding: 0.1rem 0.4rem; background: var(--hq-accent); color: var(--hq-text); border-radius: 2px;
 }
-.code-card__title { margin: 0; font-size: 1.05rem; }
+.code-card__title { margin: 0; font-size: 1.05rem; font-weight: 600; }
 .code-card__text { margin: 0; font-size: 0.9rem; color: var(--hq-text-muted); }
 .code-card__star {
   display: inline-flex; align-items: stretch; margin-top: 0.35rem;

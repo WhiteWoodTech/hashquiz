@@ -60,10 +60,10 @@ hashquiz/
 │           │   ├── AppHeader.vue    # Fixed header, logo linking to the player home
 │           │   ├── AppFooter.vue    # « Made with ❤️ and HashQuiz » (hashquiz.dev) + GitHub icon
 │           │   ├── AppIcon.vue      # Small SVG icons (replay, home, share, github, star)
-│           │   ├── SoloCatalog.vue  # « Ou jouez en solo » list under the join form (lazy chunk), "Créer mes quiz en ligne" card first
+│           │   ├── SoloCatalog.vue  # « Ou jouez en solo » list under the join form (lazy chunk), "Créer mes quiz en ligne" card first, « Coder et héberger mes propres quiz » card last
 │           │   ├── SoloLeaderboard.vue # Live players + past runs
 │           │   ├── CreateQuizCard.vue # "Créer mes quiz en ligne" teaser that opens LeadForm (gallery, end screen)
-│           │   ├── CodeQuizCard.vue # Collapsed « Dès à présent : coder et héberger mes propres quiz » card, GitHub star button on click (end screen)
+│           │   ├── CodeQuizCard.vue # Collapsed « Dès à présent : coder et héberger mes propres quiz » card, GitHub star button on click (gallery, end screen)
 │           │   └── LeadForm.vue     # "Create my quiz" form: email, segment, consent
 │           └── views/
 │               ├── JoinView.vue     # Join code + pseudo/email form

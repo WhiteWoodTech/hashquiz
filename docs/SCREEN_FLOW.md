@@ -91,7 +91,7 @@ HashQuiz » (link to hashquiz.dev) and a GitHub icon.
 
 | Phase | Trigger | View | Actions |
 |-------|---------|------|---------|
-| `join` | Initial load | `JoinView` | Enter join code, pseudo, email. Below the form, when solo is available (local transport, or Supabase credentials set), « Ou jouez en solo » lists the solo decks of the runtime `decks.json` (`SoloCatalog`, lazy-loaded chunk; hidden while loading, on error or without solo decks); each card links to `/solo/<slug>` (in-app navigation, no page load) |
+| `join` | Initial load | `JoinView` | Enter join code, pseudo, email. Below the form, when solo is available (local transport, or Supabase credentials set), « Ou jouez en solo » lists the solo decks of the runtime `decks.json` (`SoloCatalog`, lazy-loaded chunk; hidden while loading, on error or without solo decks); each card links to `/solo/<slug>` (in-app navigation, no page load); the collapsed « Créer mes quiz en ligne » card comes first and the collapsed « Coder et héberger mes propres quiz » card last |
 | `lobby` | `player_joined` (own join confirmed), or `game_reset` from the podium | `LobbyView` | Quiz card (same look as the host lobby, compact on phones), dot hourglass (`FxHourglass`) with « En attente de l’animateur… », and the room constellation (`FxLobby`) |
 | `question` | `question_started` received | `QuestionView` | Answer grid + countdown; once `answer_revealed` arrives, a result block replaces the countdown at the top (verdict constellation, total score, rank, points gained, speed); no tinted background, the shared `FxBackdrop` dust stays |
 | `podium` | `game_ended` received | `PodiumView` | Final rank + score, animated podium (`FxPodium`) |

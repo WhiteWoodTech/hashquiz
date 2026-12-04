@@ -28,8 +28,7 @@ function open(url: string): Promise<{ ws: WebSocket; messages: Msg[] }> {
 
 describe('HashQuizServer — host_reset (Rejouer)', () => {
   test('after game_ended, host_reset returns the same room to the lobby and a new game can start', async () => {
-    const port = 45_000 + Math.floor(Math.random() * 10_000)
-    new HashQuizServer({ quizFile: QUIZ, port, graceMs: 0 }).start()
+    const port = new HashQuizServer({ quizFile: QUIZ, port: 0, graceMs: 0 }).start()
 
     const host = await open(`ws://localhost:${port}/ws?role=host`)
     const { joinCode } = await waitFor(() => host.messages.find(m => m.type === 'host_connected'))

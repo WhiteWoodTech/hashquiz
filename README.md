@@ -139,9 +139,6 @@ bun run build             # Build every workspace package
 bun run build:web         # Build only the host + player SPAs
 bun run pack              # Stage the hashquiz npm package in pkg/
 bun run build:edge        # Bundle the solo-submit Edge Function core (solo-core.js), edge scoring only
-bun run lint              # Lint markdown and YAML
-bun run lint:md:fix       # Auto-fix markdown
-bun run commit            # Interactive gitmoji commit
 ```
 
 ### Solo mode locally (no Supabase)
@@ -238,6 +235,13 @@ theme: dark
 > formatting, length and grammar) so the correct answer doesn't give itself away. See
 > [`docs/TECHNICAL_GUIDE.md`](docs/TECHNICAL_GUIDE.md) and the `building-hashquiz-decks` skill.
 
+## Repository Tooling
+
+Built from [`github-repository-template`](https://github.com/WhiteWoodTech/github-repository-template): gitmoji
+commits checked by commitlint (`bun run commit`), markdownlint and yamllint (`bun run lint`), Husky hooks,
+semantic-release and GitHub settings as code. Commands, hooks and configuration files:
+[`docs/REPOSITORY_TOOLING.md`](docs/REPOSITORY_TOOLING.md).
+
 ## Project Structure
 
 ```text
@@ -273,6 +277,7 @@ See [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) for the full file m
 | [`docs/FEATURES.md`](docs/FEATURES.md) | Feature list and roadmap |
 | [`docs/TASKS.md`](docs/TASKS.md) | Task backlog |
 | [`docs/LICENSING.md`](docs/LICENSING.md) | Licensing model and FAQ |
+| [`docs/REPOSITORY_TOOLING.md`](docs/REPOSITORY_TOOLING.md) | Commits, linting, hooks, release, config files |
 
 ## License
 

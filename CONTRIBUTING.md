@@ -20,6 +20,8 @@ Thank you for your interest in contributing to this project!
 
 ## Development Workflow
 
+Commands, git hooks and the release procedure: [`docs/REPOSITORY_TOOLING.md`](docs/REPOSITORY_TOOLING.md).
+
 ### Creating a Branch
 
 ```bash

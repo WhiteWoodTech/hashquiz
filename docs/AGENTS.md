@@ -17,6 +17,7 @@ Complete guide for AI assistants working on the HashQuiz repository.
 | [`TASKS.md`](./TASKS.md) | Task backlog |
 | [`SEO_AUDIT.md`](./SEO_AUDIT.md) | SEO and LLM (GEO) audit with prioritised recommendations |
 | [`LICENSING.md`](./LICENSING.md) | Licensing tiers (MIT / fair-code / Enterprise) |
+| [`REPOSITORY_TOOLING.md`](./REPOSITORY_TOOLING.md) | Commits, linting, hooks, release, config files |
 
 ---
 

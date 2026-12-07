@@ -6,7 +6,7 @@
         <CreateQuizCard source="gallery" />
       </li>
       <li v-for="deck in decks" :key="deck.id">
-        <QuizCard :slug="deck.slug" :info="deck.info" />
+        <QuizCard :slug="deck.slug" :info="deck.info" :play-count="counts[deck.id]" />
       </li>
       <li>
         <CodeQuizCard />
@@ -20,11 +20,15 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, shallowRef } from 'vue'
-import type { QuizInfo } from '@hashquiz/core'
+import { onMounted, reactive, shallowRef } from 'vue'
+import { soloAvailable, type QuizInfo } from '@hashquiz/core'
 import { deckInfo, tagCounts, type TagCount } from '@hashquiz/core/decks'
 import { loadDecks } from '../solo/decks'
 import { soloDecks } from '../solo/catalog'
+import { loadSoloDeps } from '../solo/load-deps'
+import { fetchPlayCounts } from '../solo/play-counts'
+import { soloBackend } from '../stores/solo'
+import { config } from '../config'
 import CodeQuizCard from './CodeQuizCard.vue'
 import CreateQuizCard from './CreateQuizCard.vue'
 import QuizCard from './QuizCard.vue'
@@ -41,15 +45,26 @@ const TOP_TAGS = 20
 // The tags count every deck (a tag page lists them all).
 const decks = shallowRef<{ id: string; slug: string; info: QuizInfo }[]>([])
 const tags = shallowRef<TagCount[]>([])
+/** Played solo runs per deck id, filled after the cards are shown (one request per solo deck). */
+const counts = reactive<Record<string, number>>({})
 onMounted(async () => {
   try {
     const all = await loadDecks()
     tags.value = tagCounts(all)
     decks.value = (props.all ? all : soloDecks(all)).map(d => ({ id: d.id, slug: d.slug, info: deckInfo(d) }))
+    void loadPlayCounts(soloDecks(all).map(d => d.id).filter(id => decks.value.some(d => d.id === id)))
   } catch (e) {
     console.error('Solo quizzes unavailable:', e)
   }
 })
+
+/** Counts only exist for solo decks on a site with a solo backend; they never hold back the cards. */
+async function loadPlayCounts(ids: string[]): Promise<void> {
+  if (!ids.length || !soloAvailable(config)) return
+  await loadSoloDeps()
+  const api = soloBackend()?.api
+  if (api) await fetchPlayCounts(ids, id => api.fetchCount(id), (id, n) => { counts[id] = n })
+}
 </script>
 
 <style scoped>

@@ -19,7 +19,18 @@
 
     <div class="qip__content">
       <div v-if="quizInfo.tags.length" class="qip__tags">
-        <span v-for="tag in quizInfo.tags" :key="tag" class="qip__tag">{{ tag }}</span>
+        <template v-if="tagHref">
+          <a
+            v-for="tag in quizInfo.tags"
+            :key="tag"
+            class="qip__tag qip__tag--link"
+            :href="tagHref(tag)"
+            @click="emit('tagClick', $event)"
+          >{{ tag }}</a>
+        </template>
+        <template v-else>
+          <span v-for="tag in quizInfo.tags" :key="tag" class="qip__tag">{{ tag }}</span>
+        </template>
       </div>
       <p v-if="quizInfo.description" class="qip__description">
         {{ quizInfo.description }}
@@ -37,7 +48,7 @@
       </div>
       <div v-if="playCount !== undefined" class="qip__metric">
         <strong>{{ playCount }}</strong>
-        <span>parties</span>
+        <span>parties jouées</span>
       </div>
       <div v-if="playerCount !== undefined" class="qip__metric">
         <strong>{{ playerCount }}</strong>
@@ -56,12 +67,15 @@ import DifficultyBar from './DifficultyBar.vue'
 
 const props = defineProps<{
   quizInfo: QuizInfo
-  playerCount?: number
+  playerCount?: number | undefined
   /** Finished solo runs on this deck. */
-  playCount?: number
+  playCount?: number | undefined
   /** Smaller type and spacing (phones, deck grid). */
   compact?: boolean
+  /** Makes the tags links (never inside a card that is itself a link). */
+  tagHref?: (tag: string) => string
 }>()
+const emit = defineEmits<{ tagClick: [event: MouseEvent] }>()
 
 const DIFFICULTY_LABELS: Record<NonNullable<QuizInfo['targetDifficulty']>, string> = {
   easy: 'FACILE',
@@ -146,6 +160,9 @@ const drawnFrom = computed(() => {
   font-size: 0.875rem;
   color: var(--hq-text-muted);
 }
+.qip__tag--link { text-decoration: none; }
+.qip__tag--link:hover { border-color: var(--hq-accent); color: var(--hq-text); }
+.qip__tag--link:focus-visible { outline: 2px solid var(--hq-accent); outline-offset: 2px; }
 .qip__description { margin: 0; color: var(--hq-text-muted); font-size: 1.25rem; line-height: 1.5; }
 
 .qip__target-badge {
@@ -170,5 +187,5 @@ const drawnFrom = computed(() => {
   min-width: 70px;
 }
 .qip__metric strong { font-family: var(--hq-font-pixel); font-size: 2rem; font-weight: 700; color: var(--hq-figure); line-height: 1; }
-.qip__metric span { font-size: 0.875rem; color: var(--hq-text-muted); margin-top: 0.15rem; }
+.qip__metric span { font-size: 0.875rem; color: var(--hq-text-muted); margin-top: 0.15rem; text-align: center; line-height: 1.2; }
 </style>

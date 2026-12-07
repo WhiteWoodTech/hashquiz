@@ -1,6 +1,6 @@
 <template>
   <a class="quiz-card" :href="quizPath(slug)" :aria-label="`Voir le quiz : ${info.title}`" @click="followLink">
-    <QuizInfoPanel :quiz-info="info" compact />
+    <QuizInfoPanel :quiz-info="info" :play-count="playCount" compact />
   </a>
 </template>
 
@@ -10,7 +10,7 @@ import type { QuizInfo } from '@hashquiz/core'
 import { followLink, quizPath } from '../route'
 
 /** A deck card linking to its quiz page (home, catalogue, tag pages). */
-defineProps<{ slug: string; info: QuizInfo }>()
+defineProps<{ slug: string; info: QuizInfo; playCount?: number | undefined }>()
 </script>
 
 <style scoped>

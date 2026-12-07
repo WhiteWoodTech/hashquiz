@@ -44,11 +44,11 @@ hashquiz/
 │           ├── main.ts
 │           ├── App.vue
 │           ├── config.ts            # Runtime config (/hashquiz-config.js or VITE_* env)
+│           ├── route.ts             # Player routes (/, /quiz, /quiz/<slug>[/host|/solo], /tags[/<tag>]), legacy redirects
 │           ├── stores/
 │           │   ├── game.ts          # Pinia store — PlayerPhase state machine
 │           │   └── solo.ts          # Pinia store — solo run (SoloPhase), leaderboard, live presence
-│           ├── solo/                # Solo live mode (loaded on /solo/<slug> only); backends live in @hashquiz/backend-*
-│           │   ├── route.ts         # parseSoloHash, soloHash
+│           ├── solo/                # Solo live mode (loaded on /quiz/<slug> pages only); backends live in @hashquiz/backend-*
 │           │   ├── decks.ts         # Runtime deck list: /decks.json (cached), findDeck, loadSoloDecks
 │           │   ├── share.ts         # End-screen share: text, deck link, share sheet or clipboard
 │           │   ├── catalog.ts       # soloDecks filter
@@ -63,14 +63,20 @@ hashquiz/
 │           │   ├── AppIcon.vue      # Small SVG icons (replay, home, share, github, star)
 │           │   ├── SoloCatalog.vue  # « Choisissez un quiz » list of the solo view (lazy chunk), "Créer mes quiz en ligne" card first, « Coder et héberger mes propres quiz » card last
 │           │   ├── SoloLeaderboard.vue # Live players + past runs
+│           │   ├── ModeToggle.vue   # Solo / room switch (buttons on the home, links on a quiz page)
+│           │   ├── RoomJoin.vue     # Room join form + « Créer un salon »
+│           │   ├── QuizCard.vue     # Deck card linking to /quiz/<slug>
+│           │   ├── TagList.vue      # Tag links (host look), optional « + N » to /tags
 │           │   ├── CreateQuizCard.vue # "Créer mes quiz en ligne" teaser that opens LeadForm (gallery, end screen)
 │           │   ├── CodeQuizCard.vue # Collapsed « Dès à présent : coder et héberger mes propres quiz » card, GitHub star button on click (gallery, end screen)
 │           │   └── LeadForm.vue     # "Create my quiz" form: email, segment, consent
 │           └── views/
-│               ├── JoinView.vue     # Solo / room toggle: solo list, or join form + « Créer un salon »
+│               ├── JoinView.vue     # Home (/ and /quiz): solo / room toggle, top tags + solo cards, or room join
+│               ├── QuizView.vue     # /quiz/<slug>(/host): quiz card, solo / room toggle, solo intro or room join
+│               ├── TagsView.vue     # /tags and /tags/<tag>
 │               ├── LobbyView.vue    # Waiting room
 │               ├── QuestionView.vue # Answer grid + countdown + verdict/rank after reveal
-│               ├── SoloIntroView.vue    # Quiz card + pseudo + leaderboard
+│               ├── SoloIntroView.vue    # Solo mode of a quiz page: pseudo + leaderboard
 │               ├── SoloQuestionView.vue # Question and correction (solo)
 │               ├── SoloEndView.vue      # Score, rank, leaderboard, HashQuiz form
 │               ├── FeedbackView.vue # Unused (not imported; in the backlog for removal)

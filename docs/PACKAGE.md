@@ -49,8 +49,7 @@ from the environment:
 | `HASHQUIZ_PLAYER_URL` | Optional player URL for the host's solo links (default: same origin) |
 | `HASHQUIZ_SITE_URL` | Public URL of the site (e.g. `https://hashquiz.ai`): canonical, `og:url`, absolute `og:image`, sitemap line of `robots.txt` |
 | `HASHQUIZ_LANG` | `<html lang>` of the player page, e.g. `fr` (default `en`) |
-| `HASHQUIZ_INDEXABLE` | `true` lets search engines index the player page and the host pages `/host/` and `/host/tag/<tag>` (default: `noindex`) |
-| `HASHQUIZ_CATALOG` | `true` writes the public quiz catalogue (below). Off by default: each deploy decides to list its decks |
+| `HASHQUIZ_INDEXABLE` | `true` lets search engines index the home, the quiz and tag pages, and the host pages `/host/` and `/host/tag/<tag>` (default: `noindex`) |
 
 ### Search engines and link previews
 
@@ -65,26 +64,34 @@ readable without JavaScript; never a question. Tag pages are files, so the links
 rewrite rule. They are `noindex` unless `HASHQUIZ_INDEXABLE=true`; game screens are states of the same app, never
 pages of their own. Old `/host/#/tag/<tag>` links are rewritten in place.
 
-With `HASHQUIZ_SITE_URL` set, `build` writes a `sitemap.xml` of the indexable pages: the home page and the host
-pages with `HASHQUIZ_INDEXABLE=true`, the catalogue pages with `HASHQUIZ_CATALOG=true`.
+With `HASHQUIZ_SITE_URL` set, `build` writes a `sitemap.xml` of the indexable pages (with
+`HASHQUIZ_INDEXABLE=true`): the home, the quiz and tag pages and the host pages.
 
 Files in `public/` (or the folder given with `--public`) are copied to the site root last, so a decks repository
 can add `llms.txt` or `sitemap.xml`, or replace `og.png` and `robots.txt`. The `Sitemap:` line of the generated
 `robots.txt` appears when there is a `sitemap.xml` (generated or in `public/`) and `HASHQUIZ_SITE_URL` is set.
-With `HASHQUIZ_CATALOG=true`, `build` also writes a public catalogue in plain HTML, readable by search engines and
-AI assistants without JavaScript:
+
+### Quiz pages
+
+`build` writes one file per player page, so every link opens on any static host without a rewrite rule. Each one
+carries its title, description, canonical link and links in the HTML, readable by search engines and AI assistants
+without JavaScript; the app replaces that content once started.
 
 | Path | Content |
 | --- | --- |
-| `/quiz/` | Every deck: title, description, tags, difficulty, number of questions |
-| `/quiz/<slug>/` | One deck: description, author, tags, difficulty, links to host it and play it solo (`solo: true`) |
-| `/quiz/tag/<tag>/` | The decks carrying a tag |
-| `/404.html` | Not-found page linking to the catalogue |
-| `/sitemap.xml` | Every catalogue page (with the other indexable pages above), when `HASHQUIZ_SITE_URL` is set (a `public/sitemap.xml` replaces it) |
+| `/` and `/quiz` | The home: solo / room toggle, the solo quiz cards and the 20 most used tags (« + N » links to `/tags`) |
+| `/quiz/<slug>` | One quiz in the look of the solo intro, with a solo / room toggle: solo (default, `solo: true` decks) shows the pseudo form and the leaderboard |
+| `/quiz/<slug>/host` | Same page in room mode: the join form and « Créer un salon », which opens `/host/?quiz=<slug>` (the host starts that quiz's room) |
+| `/quiz/<slug>/solo` | The solo run (noindex, canonical to the quiz page; reopening it goes back to the quiz page) |
+| `/tags` | Every tag, most used first |
+| `/tags/<tag>` | Every quiz carrying a tag |
+| `/solo/<slug>`, `/quiz/tag/<tag>/` | Redirects to `/quiz/<slug>` and `/tags/<tag>` (older URLs) |
+| `/404.html` | Not-found page (noindex) |
 
 No page shows a question or an answer. The pages carry JSON-LD (`ItemList`, `Quiz`, `BreadcrumbList`).
-The slug comes from the deck folder (`decks/docker-basics/index.hashquiz.md` → `docker-basics`).
-Labels are in French when `HASHQUIZ_LANG` starts with `fr`, in English otherwise.
+The slug comes from the deck folder (`decks/docker-basics/index.hashquiz.md` → `docker-basics`); a nested slug never
+ends with `solo` or `host`. Labels are in French when `HASHQUIZ_LANG` starts with `fr`, in English otherwise.
+`HASHQUIZ_CATALOG` is gone: the separate catalogue pages are replaced by these pages.
 
 Background: [SEO audit](https://github.com/WhiteWoodTech/hashquiz/blob/develop/docs/SEO_AUDIT.md).
 

@@ -1,5 +1,5 @@
 import { ordinal } from './format'
-import { soloPath } from './route'
+import { quizPath } from '../route'
 
 export interface ShareRun {
   title: string
@@ -8,9 +8,9 @@ export interface ShareRun {
   rank: number | null
 }
 
-/** Link to the deck's solo intro on this site: `<origin>/solo/<slug>`. */
+/** Link to the deck's page on this site (solo mode by default): `<origin>/quiz/<slug>`. */
 export function shareUrl(slug: string, loc: Pick<Location, 'origin'>): string {
-  return `${loc.origin}${soloPath(slug)}`
+  return `${loc.origin}${quizPath(slug)}`
 }
 
 export function shareText(run: ShareRun): string {

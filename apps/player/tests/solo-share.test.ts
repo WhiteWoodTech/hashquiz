@@ -2,11 +2,11 @@ import { describe, test, expect } from 'bun:test'
 import { ordinal } from '../src/solo/format'
 import { shareQuiz, shareText, shareUrl, type SharePayload } from '../src/solo/share'
 
-const data: SharePayload = { title: 'Docker', text: 'J\'ai fait 10 pts', url: 'https://x.test/solo/d' }
+const data: SharePayload = { title: 'Docker', text: 'J\'ai fait 10 pts', url: 'https://x.test/quiz/d' }
 
 describe('solo share', () => {
   test('link to the deck solo intro on this site', () => {
-    expect(shareUrl('tech-rocks-jour-1', { origin: 'https://quiz.test' })).toBe('https://quiz.test/solo/tech-rocks-jour-1')
+    expect(shareUrl('tech-rocks-jour-1', { origin: 'https://quiz.test' })).toBe('https://quiz.test/quiz/tech-rocks-jour-1')
   })
 
   test('text with score, title and rank; without rank when the run is not stored', () => {

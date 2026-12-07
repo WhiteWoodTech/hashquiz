@@ -58,6 +58,7 @@ const tags = computed(() => tagCounts(decks.value))
 onMounted(async () => {
   try {
     decks.value = await loadDecks()
+    openRequestedDeck()
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -108,6 +109,18 @@ const soloHref = (deck: BundledDeck) =>
 
 function pick(deck: BundledDeck) {
   game.startWithDeck(deck)
+}
+
+/** `?quiz=<slug>` (« Créer un salon » on a player quiz page) starts that deck's room at once; the query is dropped. */
+function openRequestedDeck() {
+  const params = new URLSearchParams(location.search)
+  const slug = params.get('quiz')
+  if (slug === null) return
+  params.delete('quiz')
+  const query = params.toString()
+  history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`)
+  const deck = decks.value.find((d) => d.slug === slug)
+  if (deck) pick(deck)
 }
 </script>
 

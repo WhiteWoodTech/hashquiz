@@ -1,13 +1,12 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseQuizFile, validateQuiz } from '@hashquiz/parser'
-import { deckSlugs } from '@hashquiz/core/decks'
 import { configFromEnv, renderConfigScript } from '@hashquiz/core'
 import { collectDecks } from './web-assets'
 import { findWebDist } from './web-dist'
 import { applySeo, renderRobots, seoFromEnv } from './seo'
 import { THEME_FILE, linkTheme } from './theme'
-import { catalogEnabled, pagePath, renderHostPages, renderSitemap, writeCatalog, writeFiles } from './catalog'
+import { isIndexablePage, pagePath, renderHostPages, renderPlayerPages, renderSitemap, writeFiles, type CatalogFile } from './catalog'
 
 export interface BuildOptions {
   decksDir: string
@@ -26,8 +25,8 @@ export interface BuildOptions {
  * `hashquiz-config.js` (transport + Supabase settings from the env), the files
  * of `publicDir` (a `theme.css` there is linked from both pages, see theme.ts), a default `robots.txt` and the search settings of
  * `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE`, the host list and one host page per tag (`host/tag/<slug>/`, see
- * renderHostPages), a `sitemap.xml` of the indexable pages when the site URL is set, and the public quiz
- * catalogue with `HASHQUIZ_CATALOG=true` (see ./catalog.ts). Deployable
+ * renderHostPages), the player pages (`quiz/`, `quiz/<slug>/`, `tags/`, `tags/<tag>/`, redirects from the older
+ * URLs, see renderPlayerPages) and a `sitemap.xml` of the indexable pages when the site URL is set. Deployable
  * as-is (e.g. Vercel, see docs/DEPLOY.md). Returns the number of decks.
  */
 export function buildSite({ decksDir, outDir, publicDir, env = process.env }: BuildOptions): number {
@@ -42,11 +41,9 @@ export function buildSite({ decksDir, outDir, publicDir, env = process.env }: Bu
   const decks = collectDecks(decksAbs)
   if (decks.length === 0) throw new Error(`No .hashquiz.md file found in ${decksDir}`)
   const problems: string[] = []
-  const soloIds: string[] = []
   for (const { id, content } of decks) {
     try {
       const quiz = parseQuizFile(content)
-      if (quiz.meta.solo) soloIds.push(id)
       const result = validateQuiz(quiz)
       for (const err of result.errors) {
         const loc = err.questionIndex !== undefined ? ` [Q${err.questionIndex + 1}]` : ''
@@ -70,36 +67,21 @@ export function buildSite({ decksDir, outDir, publicDir, env = process.env }: Bu
   const themed = hasPublic && existsSync(resolve(publicAbs, THEME_FILE))
   const page = (html: string) => (themed ? linkTheme(html) : html)
   const hostHtml = resolve(out, 'host/index.html')
-  const hostPages = writeFiles(out, renderHostPages(page(readFileSync(hostHtml, 'utf-8')), decks, seo))
-  const catalog = catalogEnabled(env) ? writeCatalog(out, decks, seo) : []
-  // Indexable pages: the catalogue, plus the home page and the host pages with HASHQUIZ_INDEXABLE=true.
-  const indexed = [...(seo.indexable ? ['index.html', ...hostPages] : []), ...catalog.filter((f) => f.endsWith('index.html'))]
+  const hostPages = renderHostPages(page(readFileSync(hostHtml, 'utf-8')), decks, seo)
+  const playerHtml = resolve(out, 'index.html')
+  const playerBase = page(readFileSync(playerHtml, 'utf-8'))
+  const playerPages = renderPlayerPages(playerBase, decks, seo)
+  const homePage = applySeo(playerBase, seo)
+  const pages: CatalogFile[] = [{ path: 'index.html', content: homePage }, ...hostPages, ...playerPages]
+  writeFiles(out, pages)
+  const indexed = seo.indexable ? pages.filter(isIndexablePage).map((f) => f.path) : []
   if (seo.siteUrl && indexed.length) writeFileSync(resolve(out, 'sitemap.xml'), renderSitemap(seo.siteUrl, indexed.map(pagePath)))
   const hasSitemap = existsSync(resolve(out, 'sitemap.xml')) || (hasPublic && existsSync(resolve(publicAbs, 'sitemap.xml')))
   writeFileSync(resolve(out, 'robots.txt'), renderRobots(seo, hasSitemap))
   if (hasPublic) cpSync(publicAbs, out, { recursive: true })
-  const playerHtml = resolve(out, 'index.html')
-  const playerPage = page(applySeo(readFileSync(playerHtml, 'utf-8'), seo))
-  writeFileSync(playerHtml, playerPage)
-  writeSoloPages(out, playerPage, soloIds, deckSlugs(decks.map((d) => d.id)))
   const manifest = JSON.stringify(decks)
   writeFileSync(resolve(out, 'host/decks.json'), manifest)
   writeFileSync(resolve(out, 'decks.json'), manifest)
   writeFileSync(resolve(out, 'hashquiz-config.js'), renderConfigScript(configFromEnv(env)))
   return decks.length
-}
-
-const NOINDEX = '<meta name="robots" content="noindex">'
-
-/**
- * `solo/<slug>/index.html` for each solo deck: the player page, so `/solo/<slug>` links open on any static host
- * without a rewrite rule. Game screens stay out of search results (noindex, canonical to the home page).
- */
-function writeSoloPages(out: string, playerPage: string, soloIds: string[], slugs: Map<string, string>): void {
-  const html = playerPage.includes(NOINDEX) ? playerPage : playerPage.replace('</head>', `  ${NOINDEX}\n</head>`)
-  for (const id of soloIds) {
-    const dir = resolve(out, 'solo', slugs.get(id)!)
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(resolve(dir, 'index.html'), html)
-  }
 }

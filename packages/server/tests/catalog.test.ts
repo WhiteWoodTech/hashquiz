@@ -1,18 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { catalogDecks, catalogEnabled, deckSlug, pagePath, renderCatalog, renderHostPages, renderSitemap, tagSlug } from '../src/catalog'
+import { catalogDecks, deckSlug, isIndexablePage, pagePath, renderHostPages, renderPlayerPages, renderSitemap, tagSlug } from '../src/catalog'
 
 const demo = readFileSync(resolve(import.meta.dirname, '../../../tests/fixtures/demo.hashquiz.md'), 'utf-8')
 const byPath = (files: { path: string; content: string }[]) => new Map(files.map((f) => [f.path, f.content]))
 
-describe('catalog settings and slugs', () => {
-  test('HASHQUIZ_CATALOG is off by default', () => {
-    expect(catalogEnabled({})).toBe(false)
-    expect(catalogEnabled({ HASHQUIZ_CATALOG: 'true' })).toBe(true)
-    expect(catalogEnabled({ HASHQUIZ_CATALOG: 'no' })).toBe(false)
-  })
-
+describe('slugs', () => {
   test('slugs are URL-safe and unique', () => {
     expect(deckSlug('docker-fundamentals/index.hashquiz.md')).toBe('docker-fundamentals')
     expect(deckSlug('Cours Été/Intro Docker.hashquiz.md')).toBe('cours-ete/intro-docker')
@@ -27,48 +21,75 @@ describe('catalog settings and slugs', () => {
   })
 })
 
-describe('renderCatalog', () => {
-  const decks = catalogDecks([{ id: 'demo/index.hashquiz.md', content: demo }])
+describe('renderPlayerPages', () => {
+  const player = [
+    '<!DOCTYPE html>',
+    '<html lang="en">',
+    '<head>',
+    '  <title>HashQuiz — real-time multiplayer quiz</title>',
+    '  <meta name="description" content="Join a HashQuiz game.">',
+    '  <!-- Until a public landing page exists the join screen stays out of search results -->',
+    '  <meta name="robots" content="noindex">',
+    '  <meta property="og:title" content="HashQuiz">',
+    '  <meta property="og:description" content="Join the game.">',
+    '  <meta property="og:image" content="/og.png">',
+    '  <!-- hashquiz:head (canonical and og:url) -->',
+    '</head>',
+    '<body>',
+    '  <div id="app"></div>',
+    '</body>',
+    '</html>',
+  ].join('\n')
+  const entries = [{ id: 'demo/index.hashquiz.md', content: demo }]
 
-  test('writes the catalogue, deck, tag and 404 pages', () => {
-    const files = byPath(renderCatalog(decks, { indexable: false }))
-    for (const p of ['quiz/index.html', 'quiz/demo/index.html', 'quiz/tag/web/index.html', '404.html']) {
-      expect(files.has(p)).toBe(true)
-    }
-    expect(files.has('sitemap.xml')).toBe(false)
-    expect(files.get('quiz/index.html')).toContain('href="/quiz/demo/"')
+  test('writes the catalogue, quiz, mode, tag, redirect and 404 pages', () => {
+    const files = byPath(renderPlayerPages(player, entries, { indexable: true }))
+    for (const p of [
+      'quiz/index.html', 'quiz/demo/index.html', 'quiz/demo/host/index.html', 'quiz/demo/solo/index.html',
+      'tags/index.html', 'tags/web/index.html', 'solo/demo/index.html', 'quiz/tag/web/index.html', '404.html',
+    ]) expect(files.has(p)).toBe(true)
+    expect(files.get('quiz/index.html')).toContain('href="/quiz/demo"')
     expect(files.get('quiz/index.html')).toContain('"@type":"ItemList"')
-    expect(files.get('404.html')).toContain('noindex')
-    expect(files.get('quiz/index.html')).not.toContain('noindex')
+    expect(files.get('quiz/demo/index.html')).toContain('<title>HashQuiz Demo · HashQuiz</title>')
+    expect(files.get('quiz/demo/index.html')).toContain('href="/tags/web"')
+    expect(files.get('quiz/demo/index.html')).not.toContain('noindex')
+    expect(files.get('quiz/demo/index.html')).not.toContain('hashquiz:head')
+    expect(files.get('tags/web/index.html')).toContain('<h1>#web</h1>')
+    for (const p of ['quiz/demo/host/index.html', 'quiz/demo/solo/index.html', '404.html']) expect(files.get(p)).toContain('noindex')
+    expect(files.get('solo/demo/index.html')).toContain('location.replace("/quiz/demo"')
+  })
+
+  test('only the quiz, catalogue and tag pages are sitemap pages', () => {
+    const pages = renderPlayerPages(player, entries, { indexable: true }).filter(isIndexablePage).map((f) => pagePath(f.path)).sort()
+    expect(pages).toEqual(['/quiz', '/quiz/demo', '/tags', '/tags/demo', '/tags/web'])
+  })
+
+  test('noindex everywhere without HASHQUIZ_INDEXABLE', () => {
+    for (const f of renderPlayerPages(player, entries, { indexable: false })) expect(f.content).toContain('noindex')
   })
 
   test('no page shows a question or an answer', () => {
-    const files = renderCatalog(decks, { indexable: false })
-    expect(files.some((f) => f.path.includes('details'))).toBe(false)
-    for (const f of files) {
+    for (const f of renderPlayerPages(player, entries, { indexable: true })) {
       expect(f.content).not.toContain('What does HTML stand for?')
       expect(f.content).not.toContain('HyperText Markup Language')
+      expect(f.content).not.toContain('acceptedAnswer')
     }
-    const deck = byPath(files).get('quiz/demo/index.html')!
-    expect(deck).toContain('"@type":"Quiz"')
-    expect(deck).not.toContain('acceptedAnswer')
-    // Solo decks link to the player's solo route.
-    expect(deck).toContain('href="/solo/demo"')
   })
 
-  test('site URL adds canonical links; French labels with HASHQUIZ_LANG=fr', () => {
-    const files = byPath(renderCatalog(decks, { siteUrl: 'https://hashquiz.ai', lang: 'fr', indexable: false }))
+  test('site URL adds canonical links (the quiz page for its modes); French labels with HASHQUIZ_LANG=fr', () => {
+    const files = byPath(renderPlayerPages(player, entries, { siteUrl: 'https://hashquiz.ai', lang: 'fr', indexable: true }))
     const deck = files.get('quiz/demo/index.html')!
     expect(deck).toContain('<html lang="fr">')
-    expect(deck).toContain('<link rel="canonical" href="https://hashquiz.ai/quiz/demo/">')
-    expect(deck).toContain('Animer ce quiz')
-    expect(files.has('sitemap.xml')).toBe(false)
+    expect(deck).toContain('<link rel="canonical" href="https://hashquiz.ai/quiz/demo">')
+    expect(deck).toContain('"@type":"Quiz"')
+    expect(deck).toContain('Rejoindre un salon')
+    expect(deck).toContain('content="https://hashquiz.ai/og.png"')
+    expect(files.get('quiz/demo/solo/index.html')).toContain('<link rel="canonical" href="https://hashquiz.ai/quiz/demo">')
   })
 
-  test('escapes deck text in attributes and keeps JSON-LD inside its script', () => {
+  test('escapes deck text and keeps JSON-LD inside its script', () => {
     const evil = demo.replace('title: HashQuiz Demo', 'title: "Quiz </script><script>alert(1)</script>"')
-    const html = byPath(renderCatalog(catalogDecks([{ id: 'x/index.hashquiz.md', content: evil }]), { indexable: false }))
-      .get('quiz/x/index.html')!
+    const html = byPath(renderPlayerPages(player, [{ id: 'x/index.hashquiz.md', content: evil }], { indexable: true })).get('quiz/x/index.html')!
     expect(html).not.toContain('</script><script>alert(1)')
   })
 })
@@ -123,7 +144,9 @@ describe('renderHostPages', () => {
 describe('renderSitemap', () => {
   test('page paths of written files, absolute and encoded', () => {
     expect(pagePath('index.html')).toBe('/')
-    expect(pagePath('quiz/demo/index.html')).toBe('/quiz/demo/')
+    expect(pagePath('quiz/index.html')).toBe('/quiz')
+    expect(pagePath('quiz/demo/index.html')).toBe('/quiz/demo')
+    expect(pagePath('tags/web/index.html')).toBe('/tags/web')
     expect(pagePath('host/index.html')).toBe('/host/')
     expect(pagePath('host/tag/web/index.html')).toBe('/host/tag/web')
     const xml = renderSitemap('https://hashquiz.ai', ['/', '/host/tag/web', '/host/tag/%E6%97%A5'])

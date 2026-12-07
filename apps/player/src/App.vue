@@ -20,7 +20,7 @@
       <QuizView v-else-if="route.kind === 'quiz'" :key="route.slug" :slug="route.slug" :mode="route.mode" />
       <TagsView v-else-if="route.kind === 'tags'" key="tags" />
       <TagsView v-else-if="route.kind === 'tag'" :key="`tag:${route.slug}`" :slug="route.slug" />
-      <JoinView v-else />
+      <JoinView v-else :catalog="route.kind === 'home' && route.catalog" />
     </main>
     <AppFooter v-if="game.phase === 'join'" />
   </div>

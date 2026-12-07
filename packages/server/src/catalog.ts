@@ -325,7 +325,7 @@ export function isIndexablePage(file: { path: string; content: string }): boolea
  * Host pages written by `hashquiz build`: `host/index.html` (every deck and the tag links) and
  * `host/tag/<slug>/index.html` for each tag (`/host/tag/<slug>` then opens on any static host without a rewrite
  * rule). Each one carries its title, description and deck list in the HTML (the app replaces it once started), so
- * search engines read it without JavaScript. Indexable with `HASHQUIZ_INDEXABLE=true` (robots.txt then allows
+ * search engines read it without JavaScript. Indexable with `HASHQUIZ_HOST_INDEXABLE=true` (robots.txt then allows
  * `/host/` and `/host/tag/`); game screens are states of the same app, never pages of their own. Titles and
  * descriptions only: never a question.
  */
@@ -353,7 +353,7 @@ export function renderHostPages(hostHtml: string, entries: { id: string; content
       .replace('</head>', `${head}</head>`)
       .replace('<div id="app"></div>', `<div id="app"><main>${o.body}</main></div>`)
     if (seo.lang) html = html.replace(/<html lang="[^"]*">/, `<html lang="${esc(seo.lang)}">`)
-    if (seo.indexable) html = html.replace(/[ \t]*<!--[^>]*-->\n(?=[ \t]*<meta name="robots")/, '').replace(/[ \t]*<meta name="robots" content="[^"]*">\n?/, '')
+    if (seo.hostIndexable) html = html.replace(/[ \t]*<!--[^>]*-->\n(?=[ \t]*<meta name="robots")/, '').replace(/[ \t]*<meta name="robots" content="[^"]*">\n?/, '')
     return { path: `${o.path.slice(1).replace(/\/?$/, '/')}index.html`, content: html }
   }
 

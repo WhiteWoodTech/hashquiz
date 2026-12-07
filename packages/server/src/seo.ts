@@ -7,15 +7,22 @@ export interface SeoSettings {
   siteUrl?: string
   /** `<html lang>` of the player page (e.g. `fr`). */
   lang?: string
-  /** Let search engines index the player page and the host list and tag pages (both `noindex` by default). */
+  /** Let search engines index the player pages: home, `/quiz`, `/quiz/<slug>`, `/tags` (`noindex` by default). */
   indexable: boolean
+  /** Let search engines index the host list and tag pages, `/host/` and `/host/tag/<slug>` (`noindex` by default). */
+  hostIndexable?: boolean
 }
 
 const TRUE = new Set(['1', 'true', 'yes'])
 
-/** Reads `HASHQUIZ_SITE_URL`, `HASHQUIZ_LANG` and `HASHQUIZ_INDEXABLE`. Throws on an invalid URL or language. */
+const flag = (v: string | undefined): boolean => TRUE.has((v ?? '').trim().toLowerCase())
+
+/**
+ * Reads `HASHQUIZ_SITE_URL`, `HASHQUIZ_LANG`, `HASHQUIZ_INDEXABLE` (player pages) and `HASHQUIZ_HOST_INDEXABLE`
+ * (host pages). Throws on an invalid URL or language.
+ */
 export function seoFromEnv(env: Record<string, string | undefined>): SeoSettings {
-  const settings: SeoSettings = { indexable: TRUE.has((env.HASHQUIZ_INDEXABLE ?? '').trim().toLowerCase()) }
+  const settings: SeoSettings = { indexable: flag(env.HASHQUIZ_INDEXABLE), hostIndexable: flag(env.HASHQUIZ_HOST_INDEXABLE) }
   const rawUrl = env.HASHQUIZ_SITE_URL?.trim()
   if (rawUrl) {
     let url: URL
@@ -56,7 +63,7 @@ export function applySeo(html: string, settings: SeoSettings): string {
 
 /**
  * Default `robots.txt`: everything but the host dashboard (its list and tag pages are allowed with
- * `HASHQUIZ_INDEXABLE=true`),
+ * `HASHQUIZ_HOST_INDEXABLE=true`),
  * plus the sitemap when the deploy ships one.
  */
 export function renderRobots(settings: SeoSettings, hasSitemap: boolean): string {
@@ -64,7 +71,7 @@ export function renderRobots(settings: SeoSettings, hasSitemap: boolean): string
     '# Written by `hashquiz build`. Ship your own public/robots.txt to replace it.',
     'User-agent: *',
     // Only the pages, not /host/assets/: crawlers index the static HTML, not the app's "Connecting…" state.
-    ...(settings.indexable ? ['Allow: /host/$', 'Allow: /host/tag/'] : []),
+    ...(settings.hostIndexable ? ['Allow: /host/$', 'Allow: /host/tag/'] : []),
     'Disallow: /host',
     '',
   ]

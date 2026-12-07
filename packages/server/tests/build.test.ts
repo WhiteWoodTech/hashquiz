@@ -105,9 +105,10 @@ describe('seo', () => {
   ].join('\n')
 
   test('reads and validates the env', () => {
-    expect(seoFromEnv({})).toEqual({ indexable: false })
+    expect(seoFromEnv({})).toEqual({ indexable: false, hostIndexable: false })
     expect(seoFromEnv({ HASHQUIZ_SITE_URL: 'https://hashquiz.ai/', HASHQUIZ_LANG: 'fr', HASHQUIZ_INDEXABLE: 'true' }))
-      .toEqual({ siteUrl: 'https://hashquiz.ai', lang: 'fr', indexable: true })
+      .toEqual({ siteUrl: 'https://hashquiz.ai', lang: 'fr', indexable: true, hostIndexable: false })
+    expect(seoFromEnv({ HASHQUIZ_HOST_INDEXABLE: 'true' })).toEqual({ indexable: false, hostIndexable: true })
     expect(() => seoFromEnv({ HASHQUIZ_SITE_URL: 'hashquiz.ai' })).toThrow(/not a URL/)
     expect(() => seoFromEnv({ HASHQUIZ_SITE_URL: 'ftp://hashquiz.ai' })).toThrow(/http/)
     expect(() => seoFromEnv({ HASHQUIZ_LANG: 'fr"><script>' })).toThrow(/language/)
@@ -129,7 +130,8 @@ describe('seo', () => {
   test('robots.txt keeps the host out and lists the sitemap only when there is one', () => {
     expect(renderRobots({ indexable: false }, false)).toContain('Disallow: /host')
     expect(renderRobots({ indexable: false }, false)).not.toContain('Allow: /host/tag/')
-    expect(renderRobots({ indexable: true }, false)).toContain('Allow: /host/$\nAllow: /host/tag/\nDisallow: /host')
+    expect(renderRobots({ indexable: true }, false)).not.toContain('Allow: /host/')
+    expect(renderRobots({ indexable: false, hostIndexable: true }, false)).toContain('Allow: /host/$\nAllow: /host/tag/\nDisallow: /host')
     expect(renderRobots({ siteUrl: 'https://hashquiz.ai', indexable: false }, false)).not.toContain('Sitemap')
     expect(renderRobots({ siteUrl: 'https://hashquiz.ai', indexable: false }, true)).toContain('Sitemap: https://hashquiz.ai/sitemap.xml')
   })
@@ -169,10 +171,10 @@ describe('buildSite search files', () => {
 })
 
 describe('buildSite host pages', () => {
-  test.skipIf(!findWebDist())('writes host/ and host/tag/<slug>/ pages and lists them in the sitemap when indexable', () => {
+  test.skipIf(!findWebDist())('writes host/ and host/tag/<slug>/ pages and lists them in the sitemap with HASHQUIZ_HOST_INDEXABLE', () => {
     const dir = decksDir({ 'demo/index.hashquiz.md': demo })
     const out = join(tmp, 'out-tags')
-    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_INDEXABLE: 'true', HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
+    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_INDEXABLE: 'true', HASHQUIZ_HOST_INDEXABLE: 'true', HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
     const page = readFileSync(join(out, 'host/tag/web/index.html'), 'utf-8')
     expect(page).not.toContain('noindex')
     expect(page).toContain('src="/hashquiz-config.js"')
@@ -191,6 +193,17 @@ describe('buildSite host pages', () => {
     expect(readFileSync(join(out, 'host/tag/web/index.html'), 'utf-8')).toContain('noindex, nofollow')
     expect(readFileSync(join(out, 'host/index.html'), 'utf-8')).toContain('noindex, nofollow')
     expect(existsSync(join(out, 'sitemap.xml'))).toBe(false)
+  })
+
+  test.skipIf(!findWebDist())('HASHQUIZ_INDEXABLE alone keeps the host pages noindex and out of the sitemap', () => {
+    const dir = decksDir({ 'demo/index.hashquiz.md': demo })
+    const out = join(tmp, 'out-tags-player-only')
+    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_INDEXABLE: 'true', HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
+    expect(readFileSync(join(out, 'host/index.html'), 'utf-8')).toContain('noindex, nofollow')
+    const sitemap = readFileSync(join(out, 'sitemap.xml'), 'utf-8')
+    expect(sitemap).toContain('<loc>https://hashquiz.ai/quiz/demo</loc>')
+    expect(sitemap).not.toContain('/host')
+    expect(readFileSync(join(out, 'robots.txt'), 'utf-8')).not.toContain('Allow: /host')
   })
 })
 

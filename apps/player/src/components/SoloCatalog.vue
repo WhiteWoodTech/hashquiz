@@ -1,9 +1,6 @@
 <template>
   <section v-if="decks.length" class="solo-catalog" aria-labelledby="solo-catalog-title">
     <h2 id="solo-catalog-title" class="solo-catalog__title">Choisissez un quiz</h2>
-    <nav v-if="tags.length" class="solo-catalog__tags" aria-label="Tags">
-      <TagList :tags="tags" :limit="TOP_TAGS" />
-    </nav>
     <ul class="solo-catalog__list">
       <li>
         <CreateQuizCard source="gallery" />
@@ -15,6 +12,10 @@
         <CodeQuizCard />
       </li>
     </ul>
+    <nav v-if="!all && tags.length" class="solo-catalog__tags" aria-label="Tags">
+      <h3 class="solo-catalog__title">Tags</h3>
+      <TagList :tags="tags" :limit="TOP_TAGS" />
+    </nav>
   </section>
 </template>
 
@@ -29,18 +30,22 @@ import CreateQuizCard from './CreateQuizCard.vue'
 import QuizCard from './QuizCard.vue'
 import TagList from './TagList.vue'
 
-/** Tags shown on the home; « + N » links to the full list (`/tags`). */
+/**
+ * The quiz cards: the solo decks on the home, followed by its 20 most used tags (« + N » links to `/tags`);
+ * every deck, solo or not, and no tags on `/quiz` (`all`).
+ */
+const props = defineProps<{ all?: boolean }>()
 const TOP_TAGS = 20
 
-// Filled once decks.json is loaded; the section stays hidden while loading, on error or without solo decks.
-// The cards are the solo decks; the tags count every deck (a tag page lists them all).
+// Filled once decks.json is loaded; the section stays hidden while loading, on error or without decks to show.
+// The tags count every deck (a tag page lists them all).
 const decks = shallowRef<{ id: string; slug: string; info: QuizInfo }[]>([])
 const tags = shallowRef<TagCount[]>([])
 onMounted(async () => {
   try {
     const all = await loadDecks()
     tags.value = tagCounts(all)
-    decks.value = soloDecks(all).map(d => ({ id: d.id, slug: d.slug, info: deckInfo(d) }))
+    decks.value = (props.all ? all : soloDecks(all)).map(d => ({ id: d.id, slug: d.slug, info: deckInfo(d) }))
   } catch (e) {
     console.error('Solo quizzes unavailable:', e)
   }
@@ -56,6 +61,6 @@ onMounted(async () => {
   text-align: center;
   color: var(--hq-text-muted);
 }
-.solo-catalog__tags { margin: 0 0 1.25rem; }
+.solo-catalog__tags { margin-top: 2rem; }
 .solo-catalog__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
 </style>

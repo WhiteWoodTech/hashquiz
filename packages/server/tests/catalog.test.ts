@@ -128,8 +128,9 @@ describe('renderHostPages', () => {
     expect(page).not.toContain('HyperText Markup Language')
   })
 
-  test('HASHQUIZ_INDEXABLE lifts noindex; site URL and language add canonical and lang', () => {
-    const files = byPath(renderHostPages(host, entries, { siteUrl: 'https://quiz.example', lang: 'fr', indexable: true }))
+  test('HASHQUIZ_HOST_INDEXABLE lifts noindex (HASHQUIZ_INDEXABLE does not); site URL and language add canonical and lang', () => {
+    expect(byPath(renderHostPages(host, entries, { indexable: true })).get('host/index.html')).toContain('noindex')
+    const files = byPath(renderHostPages(host, entries, { siteUrl: 'https://quiz.example', lang: 'fr', indexable: false, hostIndexable: true }))
     const page = files.get('host/tag/web/index.html')!
     expect(page).not.toContain('noindex')
     expect(page).not.toContain('never a search result')

@@ -24,7 +24,7 @@ export interface BuildOptions {
  * list), the same `decks.json` at the root (player solo decks) and
  * `hashquiz-config.js` (transport + Supabase settings from the env), the files
  * of `publicDir` (a `theme.css` there is linked from both pages, see theme.ts), a default `robots.txt` and the search settings of
- * `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE`, the host list and one host page per tag (`host/tag/<slug>/`, see
+ * `HASHQUIZ_SITE_URL` / `HASHQUIZ_LANG` / `HASHQUIZ_INDEXABLE` / `HASHQUIZ_HOST_INDEXABLE`, the host list and one host page per tag (`host/tag/<slug>/`, see
  * renderHostPages), the player pages (`quiz/`, `quiz/<slug>/`, `tags/`, `tags/<tag>/`, redirects from the older
  * URLs, see renderPlayerPages) and a `sitemap.xml` of the indexable pages when the site URL is set. Deployable
  * as-is (e.g. Vercel, see docs/DEPLOY.md). Returns the number of decks.
@@ -74,7 +74,8 @@ export function buildSite({ decksDir, outDir, publicDir, env = process.env }: Bu
   const homePage = applySeo(playerBase, seo)
   const pages: CatalogFile[] = [{ path: 'index.html', content: homePage }, ...hostPages, ...playerPages]
   writeFiles(out, pages)
-  const indexed = seo.indexable ? pages.filter(isIndexablePage).map((f) => f.path) : []
+  // Each page carries its own robots tag (HASHQUIZ_INDEXABLE for the player, HASHQUIZ_HOST_INDEXABLE for the host).
+  const indexed = pages.filter(isIndexablePage).map((f) => f.path)
   if (seo.siteUrl && indexed.length) writeFileSync(resolve(out, 'sitemap.xml'), renderSitemap(seo.siteUrl, indexed.map(pagePath)))
   const hasSitemap = existsSync(resolve(out, 'sitemap.xml')) || (hasPublic && existsSync(resolve(publicAbs, 'sitemap.xml')))
   writeFileSync(resolve(out, 'robots.txt'), renderRobots(seo, hasSitemap))

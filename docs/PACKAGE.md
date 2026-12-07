@@ -49,23 +49,24 @@ from the environment:
 | `HASHQUIZ_PLAYER_URL` | Optional player URL for the host's solo links (default: same origin) |
 | `HASHQUIZ_SITE_URL` | Public URL of the site (e.g. `https://hashquiz.ai`): canonical, `og:url`, absolute `og:image`, sitemap line of `robots.txt` |
 | `HASHQUIZ_LANG` | `<html lang>` of the player page, e.g. `fr` (default `en`) |
-| `HASHQUIZ_INDEXABLE` | `true` lets search engines index the home, the quiz and tag pages, and the host pages `/host/` and `/host/tag/<tag>` (default: `noindex`) |
+| `HASHQUIZ_INDEXABLE` | `true` lets search engines index the player pages: the home, `/quiz`, `/quiz/<slug>`, `/tags` and `/tags/<tag>` (default: `noindex`) |
+| `HASHQUIZ_HOST_INDEXABLE` | `true` lets search engines index the host pages `/host/` and `/host/tag/<tag>` (default: `noindex`) |
 
 ### Search engines and link previews
 
 The player page ships a description, Open Graph tags and a 1200×630 `og.png`, a web app manifest and its icons.
 `build` also writes a `robots.txt` that keeps `/host` out of search engines, except its list and tag pages with
-`HASHQUIZ_INDEXABLE=true` (`Allow: /host/$`, `Allow: /host/tag/`; the app's scripts stay disallowed, so crawlers
+`HASHQUIZ_HOST_INDEXABLE=true` (`Allow: /host/$`, `Allow: /host/tag/`; the app's scripts stay disallowed, so crawlers
 index the static HTML).
 
 The host list `/host/` and the host tag pages `/host/tag/<tag>` (`host/tag/<slug>/index.html`, slug as in the
 catalogue: `Gen AI` → `gen-ai`) carry their title, description and the deck titles and descriptions in the HTML,
 readable without JavaScript; never a question. Tag pages are files, so the links open on any static host without a
-rewrite rule. They are `noindex` unless `HASHQUIZ_INDEXABLE=true`; game screens are states of the same app, never
+rewrite rule. They are `noindex` unless `HASHQUIZ_HOST_INDEXABLE=true`; game screens are states of the same app, never
 pages of their own. Old `/host/#/tag/<tag>` links are rewritten in place.
 
-With `HASHQUIZ_SITE_URL` set, `build` writes a `sitemap.xml` of the indexable pages (with
-`HASHQUIZ_INDEXABLE=true`): the home, the quiz and tag pages and the host pages.
+With `HASHQUIZ_SITE_URL` set, `build` writes a `sitemap.xml` of the indexable pages: the home, the quiz and tag
+pages with `HASHQUIZ_INDEXABLE=true`, the host pages with `HASHQUIZ_HOST_INDEXABLE=true`.
 
 Files in `public/` (or the folder given with `--public`) are copied to the site root last, so a decks repository
 can add `llms.txt` or `sitemap.xml`, or replace `og.png` and `robots.txt`. The `Sitemap:` line of the generated
@@ -79,7 +80,8 @@ without JavaScript; the app replaces that content once started.
 
 | Path | Content |
 | --- | --- |
-| `/` and `/quiz` | The home: solo / room toggle, the solo quiz cards and the 20 most used tags (« + N » links to `/tags`) |
+| `/` | The home: solo / room toggle, the solo quiz cards, then the 20 most used tags (« + N » links to `/tags`) |
+| `/quiz` | Same page with every quiz, solo or not, and no tag list |
 | `/quiz/<slug>` | One quiz in the look of the solo intro, with a solo / room toggle: solo (default, `solo: true` decks) shows the pseudo form and the leaderboard |
 | `/quiz/<slug>/host` | Same page in room mode: the join form and « Créer un salon », which opens `/host/?quiz=<slug>` (the host starts that quiz's room) |
 | `/quiz/<slug>/solo` | The solo run (noindex, canonical to the quiz page; reopening it goes back to the quiz page) |

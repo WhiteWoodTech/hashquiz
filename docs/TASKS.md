@@ -117,6 +117,8 @@ Deployment settings (domains, Vercel variables, Search Console) and the static s
       `/quiz/<slug>/solo`, room join on `/quiz/<slug>/host`, « Créer un salon » → `/host/?quiz=<slug>`), `/quiz` with
       the home's look, top 20 tags on the home, `/tags` and `/tags/<tag>`; the violet catalogue and
       `HASHQUIZ_CATALOG` are gone, `/solo/<slug>` and `/quiz/tag/<tag>/` redirect
+- [x] `HASHQUIZ_HOST_INDEXABLE` for the host pages, `HASHQUIZ_INDEXABLE` for the player pages only; `/quiz` lists
+      every quiz without tags, the home's tags move below the quiz list
 - [x] Indexable host list and tag pages: `/host/tag/<slug>` instead of `#/tag/<tag>`, static HTML for `/host/` and
       each tag written by `hashquiz build` (indexable with `HASHQUIZ_INDEXABLE=true`), generated `sitemap.xml`
 - [x] SEO phase 1 and public quiz catalogue (`hashquiz@1.0.0-beta.7`): meta tags, manifest, OG image, `noindex`

@@ -2,7 +2,7 @@
   <div class="join">
     <ModeToggle v-if="soloEnabled" v-model="mode" :options="MODES" />
     <RoomJoin v-show="mode === 'room'" :host-href="hostHref" />
-    <SoloCatalog v-if="soloEnabled" v-show="mode === 'solo'" />
+    <SoloCatalog v-if="soloEnabled" v-show="mode === 'solo'" :all="catalog" />
   </div>
 </template>
 
@@ -14,7 +14,8 @@ import { hostUrl } from '../host-link'
 import ModeToggle from '../components/ModeToggle.vue'
 import RoomJoin from '../components/RoomJoin.vue'
 
-/** The home (`/` and `/quiz`): solo quiz cards and tags, or the room join form. */
+/** The home (`/`: solo quiz cards and tags) and `/quiz` (every quiz, no tags), or the room join form. */
+defineProps<{ catalog?: boolean }>()
 
 // The solo list (and the deck bundle it needs) loads in its own chunk, only when solo can work.
 const SoloCatalog = defineAsyncComponent(() => import('../components/SoloCatalog.vue'))

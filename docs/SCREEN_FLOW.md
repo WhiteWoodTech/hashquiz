@@ -92,7 +92,9 @@ HashQuiz » (link to hashquiz.dev) and a GitHub icon, lighter on hover.
 
 | Phase | Trigger | View | Actions |
 |-------|---------|------|---------|
-| `join` | Initial load | `JoinView` | A toggle at the top switches between **Jouer en solo** (default) and **Rejoindre un salon** (default when the URL has `?code=`, the only view when solo is unavailable). Solo: « Choisissez un quiz » lists the solo decks of the runtime `decks.json` (`SoloCatalog`, lazy-loaded chunk; hidden while loading, on error or without solo decks), each card links to `/solo/<slug>` (in-app navigation, no page load), the collapsed « Créer mes quiz en ligne » card comes first and the collapsed « Coder et héberger mes propres quiz » card last. Salon: a sentence explaining host and players, join code, pseudo and email, then **Créer un salon** linking to the host app (`/host/`, or `:3031/host/` from the player dev port) |
+| `join` | Initial load on `/` or `/quiz` | `JoinView` | A toggle at the top (`ModeToggle`) switches between **Jouer en solo** (default) and **Rejoindre un salon** (default when the URL has `?code=`, the only view when solo is unavailable). Solo: « Choisissez un quiz », then the 20 most used tags of the runtime `decks.json` (`TagList`, host look, each links to `/tags/<tag>`; « + N » links to `/tags`), then the solo decks (`SoloCatalog`, lazy-loaded chunk; hidden while loading, on error or without solo decks), each card links to the quiz page `/quiz/<slug>` (in-app navigation, no page load), the collapsed « Créer mes quiz en ligne » card comes first and the collapsed « Coder et héberger mes propres quiz » card last. Salon (`RoomJoin`): a sentence explaining host and players, join code, pseudo and email, then **Créer un salon** linking to the host app (`/host/`, or `:3031/host/` from the player dev port) |
+| `join` | `/quiz/<slug>`, `/quiz/<slug>/host` | `QuizView` | The quiz page, in the look of the solo intro: the toggle as links (**Jouer en solo** → `/quiz/<slug>`, **Rejoindre un salon** → `/quiz/<slug>/host`; only the room mode for a non-solo deck or without a solo backend), the quiz card, then the solo intro (pseudo, **Commencer** → `/quiz/<slug>/solo`, leaderboard) or the room join form, whose **Créer un salon** opens `/host/?quiz=<slug>` (the host starts that quiz's room at once). Unknown slug: « Ce quiz n'existe pas, ou plus. » and a link to `/quiz` |
+| `join` | `/tags`, `/tags/<tag>` | `TagsView` | Host tag-page look: every tag with its count, most used first; or `#tag` and every quiz carrying it (all decks, solo or not), each card links to `/quiz/<slug>` |
 | `lobby` | `player_joined` (own join confirmed), or `game_reset` from the podium | `LobbyView` | Quiz card (same look as the host lobby, compact on phones), dot hourglass (`FxHourglass`) with « En attente de l’animateur… », and the room constellation (`FxLobby`) |
 | `question` | `question_started` received | `QuestionView` | Answer grid + countdown; once `answer_revealed` arrives, a result block replaces the countdown at the top (verdict constellation, total score, rank, points gained, speed); no tinted background, the shared `FxBackdrop` dust stays |
 | `podium` | `game_ended` received | `PodiumView` | Final rank + score, animated podium (`FxPodium`) |
@@ -152,12 +154,15 @@ After each reveal the store computes the player's rank with `rankOf(scores, play
 
 ## Player App — Solo
 
-**Tech:** same SPA, entered through the path `/solo/<slug>` (history routing). The slug is the deck folder path
-without `index.hashquiz.md`, made URL-safe and unique (`deckSlugs` in `@hashquiz/core/decks`, also used by the
-`/quiz/<slug>/` catalogue); runs and leaderboards stay keyed by the manifest id. `hashquiz build` writes a noindex
-copy of the player page at `solo/<slug>/index.html` for each solo deck, so the path opens on any static host without a
-rewrite rule. Old `#/solo/<url-encoded deck id>` links are rewritten in place to `/solo/<slug>`. Entered
-from the solo list on the player home (`JoinView`) or the « Jouer en solo » link on host deck cards.
+**Tech:** same SPA (history routing, `apps/player/src/route.ts`): the intro is the solo mode of the quiz page
+`/quiz/<slug>`, the run plays on `/quiz/<slug>/solo`. The slug is the deck folder path without `index.hashquiz.md`,
+made URL-safe and unique (`deckSlugs` in `@hashquiz/core/decks`; a nested slug never ends with `solo` or `host`);
+runs and leaderboards stay keyed by the manifest id. `hashquiz build` writes every page as a file (see
+docs/PACKAGE.md), so the paths open on any static host without a rewrite rule. Leaving the run page (back button,
+another page) abandons the run; opening `/quiz/<slug>/solo` without a run in progress (reload, shared link) goes
+back to the quiz page. Older links are rewritten in place: `/solo/<slug>` and `#/solo/<deck id>` → `/quiz/<slug>`,
+`/quiz/tag/<tag>/` → `/tags/<tag>`. Entered from the cards of the home, the tag pages, or the « Jouer en solo »
+link on host deck cards.
 Solo runs on the backend of the runtime `transport`: the `hashquiz dev` server in local mode (SQLite,
 port 3030), Supabase otherwise; no host, no join code. The hosted-room phases above are unchanged.
 
@@ -169,17 +174,17 @@ SoloPhase: 'loading' → 'unavailable' | 'intro' → 'question' → 'revealed' �
 
 | Phase | Trigger | View | Actions |
 |-------|---------|------|---------|
-| `loading` | Path `/solo/<slug>`, while the deck list (`/decks.json`) loads | `SoloIntroView` | « Chargement du quiz… » |
-| `unavailable` | Unknown or non-solo deck id, deck list load error, or solo not available (Supabase transport without credentials); also when no question is served (e.g. a `max-time` budget no question fits) or the presence channel cannot open | `SoloIntroView` | Short "quiz not available" message |
-| `intro` | Path `/solo/<slug>` on a solo deck | `SoloIntroView` | Quiz card (with the **plays** count, the deck's finished runs), pseudo field (no email), **Commencer**, leaderboard (`SoloLeaderboard`: live players "en cours" + past runs) |
+| `loading` | Path `/quiz/<slug>`, while the deck list (`/decks.json`) loads | `QuizView` › `SoloIntroView` | « Chargement du quiz… » |
+| `unavailable` | Deck list load error, or no question served (e.g. a `max-time` budget no question fits), or the presence channel cannot open (a non-solo deck or no solo backend shows the room mode instead) | `QuizView` › `SoloIntroView` | Short "quiz not available" message |
+| `intro` | Path `/quiz/<slug>` on a solo deck | `QuizView` › `SoloIntroView` | Quiz card (with the **plays** count, the deck's finished runs), pseudo field (no email), **Commencer** (→ `/quiz/<slug>/solo`), leaderboard (`SoloLeaderboard`: live players "en cours" + past runs) |
 | `question` | Start, or **Suivant** | `SoloQuestionView` | Answer grid + countdown (the question `timer`); **Valider** makes the answer final when it is not a one-tap case |
 | `revealed` | Final answer or timeout | `SoloQuestionView` | Correction (verdict, correct answers, explanation, points, running score, place among the players in progress: « 2e sur 3 joueurs en cours », by current score, ties shared), live players on this quiz, **Suivant** (no auto-advance) |
-| `end` | Last correction passed | `SoloEndView` | Fireworks behind the page (`FxFireworks`, about 10 s), score, total time, rank, three small icon buttons: **Rejouer** (↻, new run, new row), **Accueil** (🏠, the main one, larger and filled: back to the player home `/`, `JoinView` + solo list) and **Partager** (native share sheet with score, rank and the deck's solo link; otherwise copies them to the clipboard, « Lien copié ! »), full leaderboard with own row highlighted, the « Créer mes quiz en ligne » card of the home (opens `LeadForm`: SaaS coming soon, creation already possible with the GitHub library) and a « Dès à présent : coder et héberger mes propres quiz » card, collapsed the same way (text and GitHub star button on click) |
+| `end` | Last correction passed | `SoloEndView` | Fireworks behind the page (`FxFireworks`, about 10 s), score, total time, rank, three small icon buttons: **Rejouer** (↻, new run, new row), **Accueil** (🏠, the main one, larger and filled: back to the player home `/`, `JoinView` + solo list) and **Partager** (native share sheet with score, rank and the quiz page link; otherwise copies them to the clipboard, « Lien copié ! »), full leaderboard with own row highlighted, the « Créer mes quiz en ligne » card of the home (opens `LeadForm`: SaaS coming soon, creation already possible with the GitHub library) and a « Dès à présent : coder et héberger mes propres quiz » card, collapsed the same way (text and GitHub star button on click) |
 
 ### Solo Flow Diagram
 
 ```
-[Open /solo/<slug>]
+[Open /quiz/<slug>] → [Commencer] → /quiz/<slug>/solo
         │
         ▼
   ┌──────────────┐

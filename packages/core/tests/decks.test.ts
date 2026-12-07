@@ -28,6 +28,10 @@ describe('deck slugs', () => {
     expect([...slugs.values()].sort()).toEqual(['a', 'a-2', 'tag-2'])
     expect(deckSlugs([...ids].reverse())).toEqual(slugs)
   })
+  test('never end a nested slug with a quiz sub-page name', () => {
+    const slugs = deckSlugs(['me/solo/index.hashquiz.md', 'me/host.hashquiz.md', 'solo/index.hashquiz.md'])
+    expect([...slugs.values()].sort()).toEqual(['me/host-2', 'me/solo-2', 'solo'])
+  })
 })
 
 describe('toDecks', () => {

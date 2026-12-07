@@ -45,15 +45,30 @@ describe('buildSite', () => {
     expect(readFileSync(join(out, 'hashquiz-config.js'), 'utf-8')).toContain('"transport":"supabase"')
   })
 
-  test.skipIf(!findWebDist())('writes a noindex player page at /solo/<slug>/ for solo decks only', () => {
+  test.skipIf(!findWebDist())('writes the player pages: quiz pages indexable, game screens noindex, older URLs redirected', () => {
     const dir = decksDir({ 'tech-rocks-jour-1/index.hashquiz.md': demo, 'Team Only/index.hashquiz.md': demo.replace('solo: true', 'solo: false') })
     const out = join(tmp, 'out-solo')
     buildSite({ decksDir: dir, outDir: out, env: { HASHQUIZ_INDEXABLE: 'true' } })
-    const page = readFileSync(join(out, 'solo/tech-rocks-jour-1/index.html'), 'utf-8')
-    expect(page).toContain('<meta name="robots" content="noindex">')
-    expect(page).toContain('src="/hashquiz-config.js"')
-    expect(readFileSync(join(out, 'index.html'), 'utf-8')).not.toContain('noindex')
-    expect(existsSync(join(out, 'solo/team-only'))).toBe(false)
+    const read = (p: string) => readFileSync(join(out, p), 'utf-8')
+    for (const p of ['quiz/index.html', 'quiz/tech-rocks-jour-1/index.html', 'quiz/team-only/index.html', 'tags/index.html', 'tags/web/index.html']) {
+      expect(read(p)).not.toContain('noindex')
+      expect(read(p)).toContain('src="/hashquiz-config.js"')
+    }
+    for (const p of ['quiz/tech-rocks-jour-1/solo/index.html', 'quiz/tech-rocks-jour-1/host/index.html', '404.html']) {
+      expect(read(p)).toContain('<meta name="robots" content="noindex">')
+    }
+    expect(read('solo/tech-rocks-jour-1/index.html')).toContain('url=/quiz/tech-rocks-jour-1')
+    expect(read('quiz/tag/web/index.html')).toContain('url=/tags/web')
+    expect(read('index.html')).not.toContain('noindex')
+  })
+
+  test.skipIf(!findWebDist())('keeps every player page noindex by default', () => {
+    const dir = decksDir({ 'demo/index.hashquiz.md': demo })
+    const out = join(tmp, 'out-player-noindex')
+    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: {} })
+    for (const p of ['index.html', 'quiz/index.html', 'quiz/demo/index.html', 'tags/web/index.html']) {
+      expect(readFileSync(join(out, p), 'utf-8')).toContain('noindex')
+    }
   })
 })
 
@@ -179,21 +194,15 @@ describe('buildSite host pages', () => {
   })
 })
 
-describe('buildSite catalogue', () => {
-  test.skipIf(!findWebDist())('writes the catalogue and its sitemap with HASHQUIZ_CATALOG=true', () => {
+describe('buildSite sitemap', () => {
+  test.skipIf(!findWebDist())('lists the quiz and tag pages, never a game screen, a redirect or the 404', () => {
     const dir = decksDir({ 'demo/index.hashquiz.md': demo })
-    const out = join(tmp, 'out-catalog')
-    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_CATALOG: 'true', HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
-    expect(existsSync(join(out, 'quiz/demo/index.html'))).toBe(true)
-    expect(readFileSync(join(out, 'sitemap.xml'), 'utf-8')).toContain('<loc>https://hashquiz.ai/quiz/demo/</loc>')
-    expect(readFileSync(join(out, 'sitemap.xml'), 'utf-8')).not.toContain('404')
+    const out = join(tmp, 'out-sitemap')
+    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: { HASHQUIZ_INDEXABLE: 'true', HASHQUIZ_SITE_URL: 'https://hashquiz.ai' } })
+    const sitemap = readFileSync(join(out, 'sitemap.xml'), 'utf-8')
+    for (const p of ['/quiz', '/quiz/demo', '/tags', '/tags/web']) expect(sitemap).toContain(`<loc>https://hashquiz.ai${p}</loc>`)
+    for (const p of ['/quiz/demo/solo', '/quiz/demo/host', '/solo/demo', '/quiz/tag/web', '404']) expect(sitemap).not.toContain(`hashquiz.ai${p}<`)
+    expect(sitemap).not.toContain('404')
     expect(readFileSync(join(out, 'robots.txt'), 'utf-8')).toContain('Sitemap: https://hashquiz.ai/sitemap.xml')
-  })
-
-  test.skipIf(!findWebDist())('writes no catalogue by default', () => {
-    const dir = decksDir({ 'demo/index.hashquiz.md': demo })
-    const out = join(tmp, 'out-nocatalog')
-    buildSite({ decksDir: dir, outDir: out, publicDir: mkdtempSync(join(tmp, 'public-')), env: {} })
-    expect(existsSync(join(out, 'quiz'))).toBe(false)
   })
 })

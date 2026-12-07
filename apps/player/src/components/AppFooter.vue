@@ -19,7 +19,7 @@
 import { BrandLogo } from '@hashquiz/ui'
 import AppIcon from './AppIcon.vue'
 import { REPO_URL, SITE_URL } from '../links'
-import { followLink, MENU_PATH } from '../solo/route'
+import { followLink, MENU_PATH } from '../route'
 </script>
 
 <style scoped>

@@ -20,8 +20,9 @@ Les parties « outil » de la priorité 1 et du catalogue de la priorité 2 sont
 | Page de détails réservée aux animateurs, questions d'exemple hors tirage (P2.9) | Ce dépôt | `docs/TASKS.md` |
 | Priorité 3 | Variable | Section 5 |
 
-Le catalogue public (`HASHQUIZ_CATALOG=true`) reste désactivé par défaut. Il est désactivé pour
-`hashquiz-trainings-decks` et disponible pour le dépôt de démonstration `hashquiz-decks`.
+Depuis décembre 2026, le catalogue à part (`HASHQUIZ_CATALOG`, fond violet) est remplacé par les pages du lecteur :
+`/quiz`, `/quiz/<slug>`, `/tags` et `/tags/<tag>`, écrites par `hashquiz build` et indexables avec
+`HASHQUIZ_INDEXABLE=true` (voir docs/PACKAGE.md). Les anciennes URL `/solo/<slug>` et `/quiz/tag/<tag>/` redirigent.
 
 ## Sommaire
 

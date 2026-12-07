@@ -169,8 +169,8 @@ For edge scoring, copy `packages/backend-supabase/supabase/functions/.env.exampl
 
 Run the apps with `VITE_TRANSPORT=supabase`, `VITE_SUPABASE_URL=http://127.0.0.1:54321` and the local anon key
 (e.g. in an untracked `apps/player/.env.local` and `apps/host/.env.local`). `tests/fixtures/demo.hashquiz.md` is a
-`solo: true` deck: the player home lists it under the join form and its host card links to `/solo/<slug>`
-(e.g. `/solo/docker-fundamentals` for `decks/docker-fundamentals/index.hashquiz.md`).
+`solo: true` deck: the player home lists it and its card links to the quiz page `/quiz/<slug>`
+(e.g. `/quiz/docker-fundamentals` for `decks/docker-fundamentals/index.hashquiz.md`).
 The dev servers serve `/hashquiz-config.js` from these files too, so the apps follow them at runtime; a shell
 `VITE_TRANSPORT=local` still wins. `bun run pack` ignores them: it builds the apps with a clean env (no
 `VITE_*` / `HASHQUIZ_*`, `.env*` files skipped) and refuses to stage `pkg/` if a Supabase URL or key

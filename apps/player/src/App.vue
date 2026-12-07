@@ -3,33 +3,31 @@
   <div class="app">
     <AppHeader />
     <main class="app__main">
-      <template v-if="soloDeckId !== null">
-        <SoloQuestionView v-if="solo.phase === 'question' || solo.phase === 'revealed'" />
-        <SoloEndView      v-else-if="solo.phase === 'end'" />
-        <SoloIntroView    v-else-if="soloReady" :key="soloDeckId" />
-      </template>
-      <template v-else>
+      <template v-if="game.phase !== 'join'">
         <Transition name="status">
-          <p
-            v-if="game.phase !== 'join' && game.status !== 'connected'"
-            class="status-banner"
-            :class="`status-banner--${game.status}`"
-          >
+          <p v-if="game.status !== 'connected'" class="status-banner" :class="`status-banner--${game.status}`">
             {{ statusLabel }}
           </p>
         </Transition>
-        <JoinView     v-if="game.phase === 'join'"      />
-        <LobbyView    v-else-if="game.phase === 'lobby'"     />
+        <LobbyView    v-if="game.phase === 'lobby'"          />
         <QuestionView v-else-if="game.phase === 'question'"  />
         <PodiumView   v-else-if="game.phase === 'podium'"    />
       </template>
+      <template v-else-if="route.kind === 'quiz' && route.mode === 'play'">
+        <SoloQuestionView v-if="solo.phase === 'question' || solo.phase === 'revealed'" />
+        <SoloEndView      v-else-if="solo.phase === 'end'" />
+      </template>
+      <QuizView v-else-if="route.kind === 'quiz'" :key="route.slug" :slug="route.slug" :mode="route.mode" />
+      <TagsView v-else-if="route.kind === 'tags'" key="tags" />
+      <TagsView v-else-if="route.kind === 'tag'" :key="`tag:${route.slug}`" :slug="route.slug" />
+      <JoinView v-else />
     </main>
-    <AppFooter v-if="soloDeckId !== null || game.phase === 'join'" />
+    <AppFooter v-if="game.phase === 'join'" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { FxBackdrop } from '@hashquiz/ui'
 import AppHeader from './components/AppHeader.vue'
 import AppFooter from './components/AppFooter.vue'
@@ -38,59 +36,81 @@ import { useSoloStore } from './stores/solo'
 import { loadSoloDeps } from './solo/load-deps'
 import { deckSlug } from '@hashquiz/core/decks'
 import { findDeck } from './solo/decks'
-import { parseLegacySoloHash, parseSoloPath, soloPath } from './solo/route'
+import { legacyRedirect, navigate, parseLegacySoloHash, parseRoute, quizPath, type Route } from './route'
 import JoinView     from './views/JoinView.vue'
 import LobbyView    from './views/LobbyView.vue'
 import QuestionView from './views/QuestionView.vue'
 import PodiumView   from './views/PodiumView.vue'
 
-// Solo screens (and the deck list, decks.json) load only on a `/solo/<slug>` route.
-const SoloIntroView    = defineAsyncComponent(() => import('./views/SoloIntroView.vue'))
+// Quiz, tag and solo screens (and the deck list, decks.json) load only on their routes.
+const QuizView         = defineAsyncComponent(() => import('./views/QuizView.vue'))
+const TagsView         = defineAsyncComponent(() => import('./views/TagsView.vue'))
 const SoloQuestionView = defineAsyncComponent(() => import('./views/SoloQuestionView.vue'))
 const SoloEndView      = defineAsyncComponent(() => import('./views/SoloEndView.vue'))
 
 const game = useGameStore()
 const solo = useSoloStore()
+const route = shallowRef<Route>(parseRoute(location.pathname))
+/** Slug of the deck the solo store has open (a quiz page), null elsewhere. */
 const soloDeckId = ref<string | null>(null)
-const soloReady = ref(false)
 
-/** Rewrites an old `#/solo/<deck id>` link to its `/solo/<slug>` path, in place (no history entry). */
+const playing = () => solo.phase === 'question' || solo.phase === 'revealed' || solo.phase === 'end'
+
+/** Rewrites older links in place (no history entry): `#/solo/<deck id>`, `/solo/<slug>`, `/quiz/tag/<tag>/`. */
 async function upgradeLegacyLink(): Promise<void> {
   const key = parseLegacySoloHash(location.hash)
-  if (key === null) return
-  const deck = await findDeck(key).catch(() => undefined)
-  history.replaceState(null, '', soloPath(deck?.slug ?? deckSlug(key)))
+  if (key !== null) {
+    const deck = await findDeck(key).catch(() => undefined)
+    history.replaceState(null, '', quizPath(deck?.slug ?? deckSlug(key)))
+  }
+  const moved = legacyRedirect(location.pathname)
+  if (moved) history.replaceState(null, '', `${moved}${location.search}`)
 }
 
-/** Follows the path; `reopen` restarts the current solo deck even when the path is unchanged. */
+/** Follows the path; `reopen` reloads the current quiz even when the path is unchanged. */
 async function syncRoute(reopen = false) {
   await upgradeLegacyLink()
-  // The store opens a deck by manifest id or slug (findDeck), and keys runs and leaderboards by its id.
-  const deckId = parseSoloPath(location.pathname)?.slug ?? null
-  if (deckId === soloDeckId.value && !reopen) return
-  if (soloDeckId.value !== null) solo.abandon()
-  soloDeckId.value = deckId
-  soloReady.value = false
-  if (deckId === null) return
-  await loadSoloDeps()
-  if (soloDeckId.value !== deckId) return
-  // open() sets the phase (`loading`) synchronously; the deck, then the leaderboard, fill in when they arrive.
-  const opening = solo.open(deckId)
-  soloReady.value = true
-  await opening
+  const r = parseRoute(location.pathname)
+  route.value = r
+  const slug = r.kind === 'quiz' ? r.slug : null
+  // Leaving the run page (back to the intro, another quiz, any page) abandons the run in progress.
+  if (reopen || slug !== soloDeckId.value || (playing() && !(r.kind === 'quiz' && r.mode === 'play'))) {
+    if (soloDeckId.value !== null) solo.abandon()
+    soloDeckId.value = slug
+    if (slug !== null) {
+      await loadSoloDeps()
+      if (soloDeckId.value !== slug) return
+      // The store opens a deck by manifest id or slug (findDeck), and keys runs and leaderboards by its id.
+      await solo.open(slug)
+      if (soloDeckId.value !== slug) return
+    }
+  }
+  // The run page without a run (reload, shared link): back to the quiz page.
+  if (r.kind === 'quiz' && r.mode === 'play' && !playing()) navigate(quizPath(r.slug), { replace: true })
 }
 
-// Leaving the page mid-run abandons it but keeps the solo route (blank until reopened, never the room
-// JoinView); coming back from the back/forward cache reopens the deck on its intro screen.
+// Joining a room from a quiz page leaves that quiz's solo channels.
+watch(() => game.phase, (phase) => {
+  if (phase !== 'join' && soloDeckId.value !== null) {
+    solo.abandon()
+    soloDeckId.value = null
+  }
+})
+
+// Leaving the page mid-run abandons it; coming back from the back/forward cache reopens the quiz page.
 function onPageHide() {
   if (soloDeckId.value === null) return
   solo.abandon()
-  soloReady.value = false
 }
 function onPageShow(e: PageTransitionEvent) {
   if (e.persisted) void syncRoute(true)
 }
 const onRouteChange = () => { void syncRoute() }
+
+// Pages keep the title written by `hashquiz build` on load; in-app navigation names the quiz and tag pages in their
+// views, and gives the home its title back.
+const homeTitle = route.value.kind === 'home' ? document.title : 'HashQuiz'
+watch(route, (r) => { if (r.kind === 'home') document.title = homeTitle })
 
 onMounted(() => {
   void syncRoute()

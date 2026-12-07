@@ -5,15 +5,19 @@ import { deckSlug, deckSlugs, tagSlug } from '@hashquiz/core/decks'
 import type { SeoSettings } from './seo'
 
 /**
- * Public quiz catalogue written by `hashquiz build` when `HASHQUIZ_CATALOG=true`: plain HTML pages that
- * search engines and AI crawlers read without JavaScript (SEO audit, phase 2):
+ * Static pages written by `hashquiz build` for the player's routes (apps/player/src/route.ts), so every URL opens on
+ * any static host without a rewrite rule, and search engines and AI crawlers read each page's title, description
+ * and links without JavaScript (the app replaces the static content once started):
  *
- * - `quiz/index.html`: every deck;
- * - `quiz/<slug>/index.html`: one deck and the links to play it;
- * - `quiz/tag/<tag>/index.html`: the decks carrying a tag;
- * - `404.html`, and `sitemap.xml` when `HASHQUIZ_SITE_URL` is set.
+ * - `quiz/index.html`: every quiz (the app shows the home);
+ * - `quiz/<slug>/index.html`: one quiz, its tags and modes; `quiz/<slug>/host/` and `quiz/<slug>/solo/` (room
+ *   mode, solo run) are noindex with the quiz page as canonical;
+ * - `tags/index.html` and `tags/<tag>/index.html`: every tag, the quizzes of one tag;
+ * - redirects from the older URLs: `solo/<slug>/` (1.0 betas) and `quiz/tag/<tag>/` (former catalogue);
+ * - `404.html`.
  *
- * No page shows a question: the questions and answers stay private to the hosts (see docs/TASKS.md).
+ * Indexable with `HASHQUIZ_INDEXABLE=true`, noindex otherwise. No page shows a question: the questions and answers
+ * stay private to the hosts (see docs/TASKS.md).
  */
 
 export interface CatalogDeck {
@@ -36,49 +40,46 @@ const TEXT = {
   fr: {
     catalogTitle: 'Tous les quiz',
     catalogIntro: 'Quiz multijoueurs en temps réel, écrits en Markdown. Lancez-en un sur grand écran, les joueurs répondent depuis leur téléphone.',
-    home: 'Accueil',
     quizzes: 'Quiz',
+    tags: 'Tags',
+    tagsIntro: 'Les quiz par thème.',
     questions: (n: number) => `${n} question${n > 1 ? 's' : ''}`,
     perGame: (n: number) => `${n} par partie`,
     difficulty: { easy: 'facile', medium: 'moyen', hard: 'difficile' },
     by: 'par',
     solo: 'Jouable en solo',
-    host: 'Animer ce quiz',
     playSolo: 'Jouer en solo',
+    joinRoom: 'Rejoindre un salon',
     tag: (t: string) => `Quiz sur ${t}`,
+    moved: 'Cette page a déménagé',
     notFound: 'Page introuvable',
-    notFoundText: 'Cette page n\'existe pas. Les quiz sont tous sur le catalogue.',
-    seeCatalog: 'Voir les quiz',
+    notFoundText: 'Cette page n\'existe pas. Les quiz sont tous sur la page d\'accueil.',
   },
   en: {
     catalogTitle: 'All quizzes',
     catalogIntro: 'Real-time multiplayer quizzes written in Markdown. Run one on a big screen, players answer from their phones.',
-    home: 'Home',
     quizzes: 'Quizzes',
+    tags: 'Tags',
+    tagsIntro: 'Quizzes by topic.',
     questions: (n: number) => `${n} question${n > 1 ? 's' : ''}`,
     perGame: (n: number) => `${n} per game`,
     difficulty: { easy: 'easy', medium: 'medium', hard: 'hard' },
     by: 'by',
     solo: 'Playable solo',
-    host: 'Host this quiz',
     playSolo: 'Play solo',
+    joinRoom: 'Join a room',
     tag: (t: string) => `${t} quizzes`,
+    moved: 'This page has moved',
     notFound: 'Page not found',
-    notFoundText: 'This page does not exist. Every quiz is in the catalogue.',
-    seeCatalog: 'Browse quizzes',
+    notFoundText: 'This page does not exist. Every quiz is on the home page.',
   },
 } as const
 
-/** `HASHQUIZ_CATALOG=true` turns the catalogue on (off by default: each deploy decides to list its decks publicly). */
-export function catalogEnabled(env: Record<string, string | undefined>): boolean {
-  return ['1', 'true', 'yes'].includes((env.HASHQUIZ_CATALOG ?? '').trim().toLowerCase())
-}
-
 export { deckSlug, tagSlug }
 
-/** Parses the manifest into catalogue decks with unique slugs, sorted by title. */
+/** Parses the manifest into decks with unique slugs, sorted by title. */
 export function catalogDecks(entries: { id: string; content: string }[]): CatalogDeck[] {
-  // Same slugs as the player's `/solo/<slug>` route (deckSlugs in @hashquiz/core).
+  // Same slugs as the player's `/quiz/<slug>` route (deckSlugs in @hashquiz/core).
   const slugs = deckSlugs(entries.map((e) => e.id))
   return entries
     .map(({ id, content }) => ({ id, slug: slugs.get(id)!, quiz: parseQuizFile(content) }))
@@ -87,8 +88,6 @@ export function catalogDecks(entries: { id: string; content: string }[]): Catalo
 
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
-
 
 /** JSON for a `<script type="application/ld+json">`: no `</script>` break-out. */
 const ldJson = (data: unknown): string => JSON.stringify(data).replace(/</g, '\\u003c')
@@ -100,126 +99,11 @@ function difficultyOf(quiz: Quiz): 'easy' | 'medium' | 'hard' {
   return avg < 1.67 ? 'easy' : avg < 2.34 ? 'medium' : 'hard'
 }
 
-interface Ctx {
-  lang: Lang
-  langTag: string
-  siteUrl?: string
-}
+const abs = (seo: SeoSettings, path: string): string => (seo.siteUrl ? `${seo.siteUrl}${path}` : path)
 
-const abs = (ctx: Ctx, path: string): string => (ctx.siteUrl ? `${ctx.siteUrl}${path}` : path)
-
-const CSS = `
-:root{--bg:#130A42;--card:#1d1258;--text:#F9F8F8;--muted:#c9c3e6;--violet:#6523EE;--purple:#A833F5}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-a{color:#d3b4ff}
-header,main,footer{max-width:960px;margin:0 auto;padding:0 16px}
-header{display:flex;align-items:center;gap:12px;padding-top:20px;padding-bottom:8px}
-header img{width:40px;height:40px;border-radius:10px}
-header a{color:var(--text);text-decoration:none;font-weight:700}
-nav.crumbs{font-size:14px;color:var(--muted)}
-nav.crumbs a{color:var(--muted)}
-h1{font-size:clamp(28px,5vw,40px);line-height:1.2;margin:16px 0 8px}
-h2{margin-top:40px}
-.intro{color:var(--muted);font-size:18px}
-.grid{list-style:none;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
-.card{background:var(--card);border-radius:14px;padding:18px}
-.card h2,.card h3{margin:0 0 6px;font-size:20px}
-.card p{margin:6px 0;color:var(--muted)}
-.meta{display:flex;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--muted);padding:0;list-style:none}
-.tags{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none}
-.tags a{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:#2a1b73;text-decoration:none;color:var(--text)}
-.actions{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
-.btn{display:inline-block;padding:10px 18px;border-radius:10px;background:var(--violet);color:#fff;text-decoration:none;font-weight:600}
-.btn.alt{background:transparent;border:2px solid var(--purple)}
-footer{color:var(--muted);font-size:14px;padding-top:40px;padding-bottom:40px}
-`
-
-function page(ctx: Ctx, o: { path: string; title: string; description: string; body: string; ld: unknown[] }): string {
-  const url = abs(ctx, o.path)
-  const lds = o.ld.map((d) => `<script type="application/ld+json">${ldJson(d)}</script>`).join('\n  ')
-  return `<!DOCTYPE html>
-<html lang="${esc(ctx.langTag)}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${esc(o.title)}</title>
-  <meta name="description" content="${esc(o.description)}">
-  <meta name="theme-color" content="#130A42">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  ${ctx.siteUrl ? `<link rel="canonical" href="${esc(url)}">\n  <meta property="og:url" content="${esc(url)}">\n  ` : ''}<meta property="og:type" content="website">
-  <meta property="og:site_name" content="HashQuiz">
-  <meta property="og:title" content="${esc(o.title)}">
-  <meta property="og:description" content="${esc(o.description)}">
-  <meta property="og:image" content="${esc(abs(ctx, '/og.png'))}">
-  <meta name="twitter:card" content="summary_large_image">
-  <style>${CSS}</style>
-  ${lds}
-</head>
-<body>
-  <header><a href="/quiz/"><img src="/favicon.svg" alt=""></a><a href="/quiz/">HashQuiz</a></header>
-  <main>
-${o.body}
-  </main>
-  <footer>HashQuiz · <a href="https://github.com/WhiteWoodTech/hashquiz">GitHub</a></footer>
-</body>
-</html>
-`
-}
-
-function crumbs(ctx: Ctx, items: { name: string; path: string }[]): { html: string; ld: unknown } {
-  const html = `<nav class="crumbs" aria-label="breadcrumb">${items
-    .map((c, i) => (i === items.length - 1 ? esc(c.name) : `<a href="${esc(c.path)}">${esc(c.name)}</a>`))
-    .join(' › ')}</nav>`
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: abs(ctx, c.path) })),
-  }
-  return { html, ld }
-}
-
-function tagList(tags: string[]): string {
-  if (!tags.length) return ''
-  return `<ul class="tags">${tags.map((t) => `<li><a href="/quiz/tag/${tagSlug(t)}/">#${esc(t)}</a></li>`).join('')}</ul>`
-}
-
-function metaLine(ctx: Ctx, quiz: Quiz): string {
-  const t = TEXT[ctx.lang]
-  const items = [t.questions(quiz.questions.length)]
-  if (quiz.meta.maxQuestions && quiz.meta.maxQuestions < quiz.questions.length) items.push(t.perGame(quiz.meta.maxQuestions))
-  items.push(t.difficulty[difficultyOf(quiz)])
-  if (quiz.meta.solo) items.push(t.solo)
-  return `<ul class="meta">${items.map((i) => `<li>${esc(i)}</li>`).join('<li aria-hidden="true">·</li>')}</ul>`
-}
-
-function deckCard(ctx: Ctx, d: CatalogDeck): string {
-  const { meta } = d.quiz
-  return `<li class="card"><h2><a href="/quiz/${d.slug}/">${esc(meta.title || d.id)}</a></h2>
-${meta.description ? `<p>${esc(meta.description.trim())}</p>` : ''}
-${metaLine(ctx, d.quiz)}
-${tagList(meta.tags)}</li>`
-}
-
-function quizLd(ctx: Ctx, d: CatalogDeck, path: string): unknown {
-  const { meta } = d.quiz
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Quiz',
-    name: meta.title || d.id,
-    ...(meta.description && { description: meta.description.trim() }),
-    url: abs(ctx, path),
-    inLanguage: ctx.langTag,
-    isAccessibleForFree: true,
-    educationalLevel: difficultyOf(d.quiz),
-    ...(meta.tags.length && { keywords: meta.tags.join(', ') }),
-    ...(meta.author && { author: { '@type': 'Person', name: meta.author } }),
-  }
-}
-
-const tagDescription = (lang: Lang, label: string, tagged: CatalogDeck[]): string =>
-  `${TEXT[lang].tag(label)} : ${tagged.map((d) => d.quiz.meta.title || d.id).join(', ')}`
+/** Player paths (apps/player/src/route.ts). */
+const quizPath = (slug: string): string => `/quiz/${slug}`
+const tagPath = (key: string): string => `/tags/${key}`
 
 /** Groups decks by tag slug; the label is the first spelling met. */
 function decksByTag<D extends { quiz: Quiz }>(decks: D[]): Map<string, { label: string; decks: D[] }> {
@@ -235,97 +119,191 @@ function decksByTag<D extends { quiz: Quiz }>(decks: D[]): Map<string, { label: 
   return byTag
 }
 
+/** Most used first, then alphabetical (as the tag lists of both apps). */
+const byUse = <D>(byTag: Map<string, { label: string; decks: D[] }>) =>
+  [...byTag].sort(([, a], [, b]) => b.decks.length - a.decks.length || a.label.localeCompare(b.label))
+
 const langOf = (seo: SeoSettings): Lang => (seo.lang?.toLowerCase().startsWith('fr') ? 'fr' : 'en')
 
-/** Every catalogue file for the given decks. */
-export function renderCatalog(decks: CatalogDeck[], seo: SeoSettings): CatalogFile[] {
-  const lang = langOf(seo)
-  const ctx: Ctx = { lang, langTag: seo.lang ?? 'en', ...(seo.siteUrl && { siteUrl: seo.siteUrl }) }
-  const t = TEXT[lang]
-  const files: CatalogFile[] = []
-  const home = { name: t.quizzes, path: '/quiz/' }
+const tagDescription = (lang: Lang, label: string, tagged: CatalogDeck[]): string =>
+  `${TEXT[lang].tag(label)} : ${tagged.map((d) => d.quiz.meta.title || d.id).join(', ')}`
 
-  // Catalogue
-  {
-    const c = crumbs(ctx, [home])
-    files.push({
-      path: 'quiz/index.html',
-      content: page(ctx, {
-        path: '/quiz/',
-        title: `${t.catalogTitle} · HashQuiz`,
-        description: t.catalogIntro,
-        body: `<h1>${esc(t.catalogTitle)}</h1>\n<p class="intro">${esc(t.catalogIntro)}</p>\n<ul class="grid">${decks.map((d) => deckCard(ctx, d)).join('\n')}</ul>`,
-        ld: [
-          {
-            '@context': 'https://schema.org',
-            '@type': 'ItemList',
-            name: t.catalogTitle,
-            itemListElement: decks.map((d, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(ctx, `/quiz/${d.slug}/`), name: d.quiz.meta.title || d.id })),
-          },
-          c.ld,
-        ],
-      }),
-    })
+function breadcrumbLd(seo: SeoSettings, items: { name: string; path: string }[]): unknown {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: abs(seo, c.path) })),
   }
+}
+
+function quizLd(seo: SeoSettings, d: CatalogDeck): unknown {
+  const { meta } = d.quiz
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Quiz',
+    name: meta.title || d.id,
+    ...(meta.description && { description: meta.description.trim() }),
+    url: abs(seo, quizPath(d.slug)),
+    inLanguage: seo.lang ?? 'en',
+    isAccessibleForFree: true,
+    educationalLevel: difficultyOf(d.quiz),
+    ...(meta.tags.length && { keywords: meta.tags.join(', ') }),
+    ...(meta.author && { author: { '@type': 'Person', name: meta.author } }),
+  }
+}
+
+interface PlayerPageOptions {
+  /** Path the file is served at, e.g. `/quiz/docker`. */
+  path: string
+  title: string
+  description: string
+  /** Static content of `#app`, read without JavaScript. */
+  body: string
+  /** Indexable when the site is (`HASHQUIZ_INDEXABLE=true`); game screens never are. */
+  indexable: boolean
+  /** Canonical path, the page itself by default. */
+  canonical?: string
+  ld?: unknown[]
+}
+
+/** The player page (`index.html` as built, theme linked) for one route: head, robots and static content. */
+function playerPage(html: string, seo: SeoSettings, o: PlayerPageOptions): string {
+  const url = abs(seo, o.canonical ?? o.path)
+  const head = [
+    ...(seo.siteUrl ? [`<link rel="canonical" href="${esc(url)}">`, `<meta property="og:url" content="${esc(url)}">`] : []),
+    ...(o.ld ?? []).map((d) => `<script type="application/ld+json">${ldJson(d)}</script>`),
+  ].join('\n  ')
+  let out = html
+    .replace(/<title>[^<]*<\/title>/, `<title>${esc(o.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(o.description)}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(o.title)}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(o.description)}">`)
+    .replace(/[ \t]*<!-- hashquiz:head[^>]*-->\n?/, head ? `  ${head}\n` : '')
+    .replace('<div id="app"></div>', `<div id="app"><main>${o.body}</main></div>`)
+  if (seo.lang) out = out.replace(/<html lang="[^"]*">/, `<html lang="${esc(seo.lang)}">`)
+  if (seo.siteUrl) out = out.replace(/(<meta property="og:image" content=")\/([^"]*)"/, (_m, start: string, p: string) => `${start}${esc(seo.siteUrl!)}/${p}"`)
+  if (seo.indexable && o.indexable) out = out.replace(/[ \t]*<!--[^>]*-->\n(?=[ \t]*<meta name="robots")/, '').replace(/[ \t]*<meta name="robots" content="[^"]*">\n?/, '')
+  else if (!/<meta name="robots"/.test(out)) out = out.replace('</head>', '  <meta name="robots" content="noindex">\n</head>')
+  return out
+}
+
+/** A static redirect (meta refresh and `location.replace`), for the older URLs on any static host. */
+function redirectPage(seo: SeoSettings, lang: Lang, to: string): string {
+  const url = abs(seo, to)
+  return `<!DOCTYPE html>
+<html lang="${esc(seo.lang ?? 'en')}">
+<head>
+  <meta charset="UTF-8">
+  <title>${esc(TEXT[lang].moved)}</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="${esc(url)}">
+  <meta http-equiv="refresh" content="0; url=${esc(to)}">
+  <script>location.replace(${ldJson(to)} + location.search + location.hash)</script>
+</head>
+<body><a href="${esc(to)}">${esc(url)}</a></body>
+</html>
+`
+}
+
+function metaLine(lang: Lang, quiz: Quiz): string {
+  const t = TEXT[lang]
+  const items = [t.questions(quiz.questions.length)]
+  if (quiz.meta.maxQuestions && quiz.meta.maxQuestions < quiz.questions.length) items.push(t.perGame(quiz.meta.maxQuestions))
+  items.push(t.difficulty[difficultyOf(quiz)])
+  if (quiz.meta.solo) items.push(t.solo)
+  return `<p>${items.map(esc).join(' · ')}</p>`
+}
+
+const tagLinks = (tags: string[]): string =>
+  tags.length ? `<ul>${tags.map((t) => `<li><a href="${tagPath(tagSlug(t))}">#${esc(t)}</a></li>`).join('')}</ul>` : ''
+
+const deckList = (decks: CatalogDeck[]): string =>
+  `<ul>${decks
+    .map((d) => `<li><h2><a href="${quizPath(d.slug)}">${esc(d.quiz.meta.title || d.id)}</a></h2>${
+      d.quiz.meta.description ? `<p>${esc(d.quiz.meta.description.trim())}</p>` : ''
+    }</li>`)
+    .join('')}</ul>`
+
+/**
+ * Every player page beyond the home for the given decks (see the top of this file). `playerHtml` is the built
+ * player `index.html`, before `applySeo`.
+ */
+export function renderPlayerPages(playerHtml: string, entries: { id: string; content: string }[], seo: SeoSettings): CatalogFile[] {
+  const lang = langOf(seo)
+  const t = TEXT[lang]
+  const decks = catalogDecks(entries)
+  const byTag = decksByTag(decks)
+  const files: CatalogFile[] = []
+  const add = (file: string, o: PlayerPageOptions) => files.push({ path: file, content: playerPage(playerHtml, seo, o) })
+  const home = { name: t.quizzes, path: '/quiz' }
+  const tagsHome = { name: t.tags, path: '/tags' }
+
+  add('quiz/index.html', {
+    path: '/quiz',
+    title: `${t.catalogTitle} · HashQuiz`,
+    description: t.catalogIntro,
+    body: `<h1>${esc(t.catalogTitle)}</h1><p>${esc(t.catalogIntro)}</p>${deckList(decks)}<p><a href="/tags">${esc(t.tags)}</a></p>`,
+    indexable: true,
+    ld: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: t.catalogTitle,
+        itemListElement: decks.map((d, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(seo, quizPath(d.slug)), name: d.quiz.meta.title || d.id })),
+      },
+    ],
+  })
 
   for (const d of decks) {
     const { meta, questions } = d.quiz
     const title = meta.title || d.id
     const description = (meta.description ?? '').trim() || `${title} · ${t.questions(questions.length)}`
-    const path = `/quiz/${d.slug}/`
-    const actions = `<div class="actions"><a class="btn" href="/host/">${esc(t.host)}</a>${
-      meta.solo ? `<a class="btn alt" href="/solo/${d.slug}">${esc(t.playSolo)}</a>` : ''
-    }</div>`
-    const header = `<h1>${esc(title)}</h1>\n${meta.description ? `<p class="intro">${esc(meta.description.trim())}</p>\n` : ''}${metaLine(ctx, d.quiz)}\n${
-      meta.author ? `<p>${esc(t.by)} ${esc(meta.author)}</p>\n` : ''
-    }${tagList(meta.tags)}`
-
-    const c = crumbs(ctx, [home, { name: title, path }])
-    files.push({
-      path: `quiz/${d.slug}/index.html`,
-      content: page(ctx, {
-        path,
-        title: `${title} · HashQuiz`,
-        description,
-        body: `${c.html}\n${header}\n${actions}`,
-        ld: [quizLd(ctx, d, path), c.ld],
-      }),
-    })
+    const path = quizPath(d.slug)
+    const body = `<h1>${esc(title)}</h1>${meta.description ? `<p>${esc(meta.description.trim())}</p>` : ''}${metaLine(lang, d.quiz)}${
+      meta.author ? `<p>${esc(t.by)} ${esc(meta.author)}</p>` : ''
+    }${tagLinks(meta.tags)}<p>${meta.solo ? `<a href="${path}">${esc(t.playSolo)}</a> · ` : ''}<a href="${path}/host">${esc(t.joinRoom)}</a></p>`
+    const page = { title: `${title} · HashQuiz`, description, body }
+    add(`quiz/${d.slug}/index.html`, { ...page, path, indexable: true, ld: [quizLd(seo, d), breadcrumbLd(seo, [home, { name: title, path }])] })
+    // Room mode and the solo run: the same quiz, never a page of their own in search results.
+    add(`quiz/${d.slug}/host/index.html`, { ...page, path: `${path}/host`, canonical: path, indexable: false })
+    add(`quiz/${d.slug}/solo/index.html`, { ...page, path: `${path}/solo`, canonical: path, indexable: false })
+    // `/solo/<slug>` (1.0 betas) now lives at `/quiz/<slug>`.
+    files.push({ path: `solo/${d.slug}/index.html`, content: redirectPage(seo, lang, path) })
   }
 
-  // Tags
-  for (const [key, { label, decks: tagged }] of decksByTag(decks)) {
-    const path = `/quiz/tag/${key}/`
-    const c = crumbs(ctx, [home, { name: `#${label}`, path }])
-    files.push({
-      path: `quiz/tag/${key}/index.html`,
-      content: page(ctx, {
-        path,
-        title: `${t.tag(label)} · HashQuiz`,
-        description: tagDescription(lang, label, tagged),
-        body: `${c.html}\n<h1>${esc(t.tag(label))}</h1>\n<ul class="grid">${tagged.map((d) => deckCard(ctx, d)).join('\n')}</ul>`,
-        ld: [c.ld],
-      }),
-    })
-  }
-
-  files.push({
-    path: '404.html',
-    content: page(ctx, {
-      path: '/404.html',
-      title: `${t.notFound} · HashQuiz`,
-      description: t.notFoundText,
-      body: `<h1>${esc(t.notFound)}</h1>\n<p class="intro">${esc(t.notFoundText)}</p>\n<div class="actions"><a class="btn" href="/quiz/">${esc(t.seeCatalog)}</a></div>`,
-      ld: [],
-    }).replace('<meta name="theme-color"', '<meta name="robots" content="noindex">\n  <meta name="theme-color"'),
+  add('tags/index.html', {
+    path: '/tags',
+    title: `${t.tags} · HashQuiz`,
+    description: t.tagsIntro,
+    body: `<h1>${esc(t.tags)}</h1><ul>${byUse(byTag)
+      .map(([key, { label, decks: tagged }]) => `<li><a href="${tagPath(key)}">#${esc(label)}</a> ${tagged.length}</li>`)
+      .join('')}</ul>`,
+    indexable: true,
+    ld: [breadcrumbLd(seo, [tagsHome])],
   })
+  for (const [key, { label, decks: tagged }] of byTag) {
+    const path = tagPath(key)
+    add(`tags/${key}/index.html`, {
+      path,
+      title: `${t.tag(label)} · HashQuiz`,
+      description: tagDescription(lang, label, tagged),
+      body: `<p><a href="/tags">← ${esc(t.tags)}</a></p><h1>#${esc(label)}</h1>${deckList(tagged)}`,
+      indexable: true,
+      ld: [breadcrumbLd(seo, [tagsHome, { name: `#${label}`, path }])],
+    })
+    // The former catalogue tag pages.
+    files.push({ path: `quiz/tag/${key}/index.html`, content: redirectPage(seo, lang, path) })
+  }
 
+  add('404.html', {
+    path: '/404.html',
+    title: `${t.notFound} · HashQuiz`,
+    description: t.notFoundText,
+    body: `<h1>${esc(t.notFound)}</h1><p>${esc(t.notFoundText)}</p><p><a href="/">${esc(t.catalogTitle)}</a></p>`,
+    indexable: false,
+    canonical: '/',
+  })
   return files
-}
-
-/** Writes the catalogue under `outDir`; returns the written paths. */
-export function writeCatalog(outDir: string, entries: { id: string; content: string }[], seo: SeoSettings): string[] {
-  return writeFiles(outDir, renderCatalog(catalogDecks(entries), seo))
 }
 
 /** Writes files under `outDir`; returns their paths. */
@@ -336,6 +314,11 @@ export function writeFiles(outDir: string, files: CatalogFile[]): string[] {
     writeFileSync(target, f.content)
   }
   return files.map((f) => f.path)
+}
+
+/** Whether a written player or host file is an indexable page (no redirect, no game screen, no 404). */
+export function isIndexablePage(file: { path: string; content: string }): boolean {
+  return file.path.endsWith('index.html') && !/<meta name="robots"/.test(file.content) && !file.content.includes('http-equiv="refresh"')
 }
 
 /**
@@ -412,6 +395,9 @@ function decodeURIComponentSafe(s: string): string {
   }
 }
 
-/** Absolute path of a written page: `quiz/git/index.html` → `/quiz/git/`, `host/tag/git/index.html` → `/host/tag/git`. */
+/**
+ * Absolute path of a written page, as the apps link it: `index.html` → `/`, `host/index.html` → `/host/`, any
+ * other `<dir>/index.html` → `/<dir>` (`/quiz/git`, `/tags/ia`, `/host/tag/git`).
+ */
 export const pagePath = (file: string): string =>
-  file.startsWith('host/tag/') ? `/${file.replace(/\/index\.html$/, '')}` : `/${file.replace(/index\.html$/, '')}`
+  file === 'index.html' || file === 'host/index.html' ? `/${file.replace(/index\.html$/, '')}` : `/${file.replace(/\/index\.html$/, '')}`

@@ -80,7 +80,7 @@ plugin: Supabase (Postgres tables + Realtime) or the local `hashquiz dev` server
 | Feature | Status | Description |
 |---------|--------|-------------|
 | `solo: true` frontmatter | ✅ | Flags a deck as playable solo (`QuizMeta.solo`, default `false`) |
-| Play solo link | ✅ | Solo deck cards in the host catalog link to the player app at `/solo/<slug>` |
+| Play solo link | ✅ | Solo deck cards in the host catalog link to the player quiz page `/quiz/<slug>` |
 | Solo run | ✅ | Per-question timer, correction right after the answer, **Suivant** when ready, `Valider` for editable answers |
 | Total time | ✅ | Sum of answer times capped at each question timer; correction screen excluded |
 | Shared leaderboard | ✅ | Per deck across versions: score desc, total time asc, finished at asc; live players ("en cours") + past runs |

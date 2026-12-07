@@ -8,7 +8,7 @@
 
 <script setup lang="ts">
 import { BrandLogo } from '@hashquiz/ui'
-import { followLink, MENU_PATH } from '../solo/route'
+import { followLink, MENU_PATH } from '../route'
 </script>
 
 <style scoped>

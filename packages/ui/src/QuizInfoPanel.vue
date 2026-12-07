@@ -56,6 +56,13 @@
       </div>
     </div>
 
+    <div v-if="records?.length" class="qip__metrics">
+      <div v-for="r in records" :key="r.label" class="qip__metric">
+        <strong>{{ r.value }}</strong>
+        <span>{{ r.label }}</span>
+      </div>
+    </div>
+
     <DifficultyBar :distribution="quizInfo.difficultyDistribution" />
   </div>
 </template>
@@ -76,6 +83,8 @@ const props = defineProps<{
   hideTagCount?: boolean
   /** Shows the whole description, even when compact (a quiz's own page). */
   fullDescription?: boolean
+  /** A second row of figures, e.g. the solo records (« meilleur score », « plus rapide »). */
+  records?: { value: string; label: string }[] | undefined
   /** Makes the tags links (never inside a card that is itself a link). */
   tagHref?: (tag: string) => string
 }>()

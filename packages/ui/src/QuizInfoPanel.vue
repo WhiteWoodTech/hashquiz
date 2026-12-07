@@ -60,6 +60,7 @@
       <div v-for="r in records" :key="r.label" class="qip__metric">
         <strong>{{ r.value }}</strong>
         <span>{{ r.label }}</span>
+        <em v-if="r.by" class="qip__metric-by">{{ r.by }}</em>
       </div>
     </div>
 
@@ -83,8 +84,8 @@ const props = defineProps<{
   hideTagCount?: boolean
   /** Shows the whole description, even when compact (a quiz's own page). */
   fullDescription?: boolean
-  /** A second row of figures, e.g. the solo records (« meilleur score », « plus rapide »). */
-  records?: { value: string; label: string }[] | undefined
+  /** A second row of figures, e.g. the solo records (« meilleur score », « plus rapide »), with who holds them. */
+  records?: { value: string; label: string; by?: string }[] | undefined
   /** Makes the tags links (never inside a card that is itself a link). */
   tagHref?: (tag: string) => string
 }>()
@@ -201,5 +202,9 @@ const drawnFrom = computed(() => {
   min-width: 70px;
 }
 .qip__metric strong { font-family: var(--hq-font-pixel); font-size: 2rem; font-weight: 700; color: var(--hq-figure); line-height: 1; }
+.qip__metric-by {
+  font-style: normal; font-size: 0.8rem; color: var(--hq-text); margin-top: 0.2rem;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .qip__metric span { font-size: 0.875rem; color: var(--hq-text-muted); margin-top: 0.15rem; text-align: center; line-height: 1.2; }
 </style>

@@ -36,6 +36,8 @@ const TOP_SIZE = 20
 let deps: SoloDeps | null = null
 /** Injects the deck lookup and solo backend (real ones from `solo/deps.ts`, fakes in tests). */
 export function setSoloDeps(d: SoloDeps): void { deps = d }
+/** The injected solo backend, null before `setSoloDeps` or without a configured backend. */
+export function soloBackend(): SoloBackend | null { return deps?.backend ?? null }
 
 const ignore = () => {}
 

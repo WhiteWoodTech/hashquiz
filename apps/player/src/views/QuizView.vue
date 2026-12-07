@@ -8,7 +8,13 @@
     <template v-else>
       <ModeToggle v-if="soloMode" :model-value="shown" :options="modes" />
 
-      <QuizInfoPanel :quiz-info="info!" :play-count="soloMode ? (solo.runCount ?? undefined) : undefined" compact />
+      <QuizInfoPanel
+        :quiz-info="info!"
+        :play-count="soloMode ? (solo.runCount ?? undefined) : undefined"
+        :tag-href="tagPath"
+        compact
+        @tag-click="followLink"
+      />
 
       <SoloIntroView v-if="shown === 'solo'" :slug="slug" />
       <RoomJoin
@@ -27,7 +33,7 @@ import { soloAvailable } from '@hashquiz/core'
 import { deckInfo, type LoadedDeck } from '@hashquiz/core/decks'
 import { config } from '../config'
 import { hostUrl } from '../host-link'
-import { CATALOG_PATH, followLink, quizPath, type QuizMode } from '../route'
+import { CATALOG_PATH, followLink, quizPath, tagPath, type QuizMode } from '../route'
 import { findDeck } from '../solo/decks'
 import { useSoloStore } from '../stores/solo'
 import ModeToggle from '../components/ModeToggle.vue'

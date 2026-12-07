@@ -11,6 +11,7 @@
       <QuizInfoPanel
         :quiz-info="info!"
         :play-count="soloMode ? (solo.runCount ?? undefined) : undefined"
+        :records="soloMode ? soloRecords(solo.top) : undefined"
         :tag-href="tagPath"
         compact
         full-description
@@ -36,6 +37,7 @@ import { config } from '../config'
 import { hostUrl } from '../host-link'
 import { CATALOG_PATH, followLink, quizPath, tagPath, type QuizMode } from '../route'
 import { findDeck } from '../solo/decks'
+import { soloRecords } from '../solo/records'
 import { useSoloStore } from '../stores/solo'
 import ModeToggle from '../components/ModeToggle.vue'
 import RoomJoin from '../components/RoomJoin.vue'

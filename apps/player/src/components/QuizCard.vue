@@ -1,6 +1,6 @@
 <template>
   <a class="quiz-card" :href="quizPath(slug)" :aria-label="`Voir le quiz : ${info.title}`" @click="followLink">
-    <QuizInfoPanel :quiz-info="info" :play-count="playCount" compact />
+    <QuizInfoPanel :quiz-info="info" :play-count="playCount" compact hide-tag-count />
   </a>
 </template>
 

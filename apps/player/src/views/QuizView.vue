@@ -13,6 +13,7 @@
         :play-count="soloMode ? (solo.runCount ?? undefined) : undefined"
         :tag-href="tagPath"
         compact
+        full-description
         @tag-click="followLink"
       />
 

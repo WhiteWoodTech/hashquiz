@@ -1,5 +1,5 @@
 <template>
-  <div :class="['qip', { 'qip--compact': compact }]">
+  <div :class="['qip', { 'qip--compact': compact, 'qip--full-text': fullDescription }]">
     <div v-if="quizInfo.oneShoot !== undefined || quizInfo.randomDraw !== undefined" class="qip__labels">
       <span v-if="quizInfo.oneShoot !== undefined" class="qip__badge">
         {{ quizInfo.oneShoot ? '⚡ Réponse unique' : '✏️ Réponses modifiables' }}
@@ -42,13 +42,13 @@
         <strong>{{ quizInfo.totalQuestions }}<small v-if="drawnFrom">/{{ drawnFrom }}</small></strong>
         <span>questions</span>
       </div>
-      <div v-if="quizInfo.tags.length" class="qip__metric">
+      <div v-if="quizInfo.tags.length && !hideTagCount" class="qip__metric">
         <strong>{{ quizInfo.tags.length }}</strong>
         <span>tags</span>
       </div>
       <div v-if="playCount !== undefined" class="qip__metric">
         <strong>{{ playCount }}</strong>
-        <span>parties jouées</span>
+        <span>participants</span>
       </div>
       <div v-if="playerCount !== undefined" class="qip__metric">
         <strong>{{ playerCount }}</strong>
@@ -72,6 +72,10 @@ const props = defineProps<{
   playCount?: number | undefined
   /** Smaller type and spacing (phones, deck grid). */
   compact?: boolean
+  /** Hides the tag count metric (quiz lists: the tags are right above). */
+  hideTagCount?: boolean
+  /** Shows the whole description, even when compact (a quiz's own page). */
+  fullDescription?: boolean
   /** Makes the tags links (never inside a card that is itself a link). */
   tagHref?: (tag: string) => string
 }>()
@@ -112,6 +116,7 @@ const drawnFrom = computed(() => {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.qip--compact.qip--full-text .qip__description { display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; }
 .qip--compact .qip__badge { font-size: 0.75rem; }
 .qip--compact .qip__metrics { gap: 0.5rem; }
 .qip--compact .qip__metric { min-width: 0; flex: 1 1 0; padding: 0.4rem 0.5rem; }

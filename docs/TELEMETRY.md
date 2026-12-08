@@ -37,11 +37,11 @@ A ping that fails (offline room, blocked network) is dropped, never retried, and
 
 ## Where pings go
 
-To `https://hashquiz.ai/api/telemetry`, a Cloudflare Worker of
-[hashquiz-ai-website](https://github.com/WhiteWoodTech/hashquiz-ai-website) (`src/worker/telemetry.ts`). It keeps the
-fields above only, refuses anything else, and inserts the row into the `public.telemetry_pings` table of the HashQuiz
-Supabase project (migration `packages/backend-supabase/supabase/migrations/20261208010000_telemetry_pings.sql`). The
-caller's IP address is neither stored nor logged. The CLI holds no key.
+To `https://hashquiz.dev/api/telemetry`, a Cloudflare Worker of
+[hashquiz-community-website](https://github.com/WhiteWoodTech/hashquiz-community-website) (`src/worker/telemetry.ts`).
+It keeps the fields above only, refuses anything else, and inserts the row into the `public.telemetry_pings` table of
+the HashQuiz Supabase project (migration `packages/backend-supabase/supabase/migrations/20261208010000_telemetry_pings.sql`).
+The caller's IP address is neither stored nor logged. The CLI holds no key.
 
 `HASHQUIZ_TELEMETRY_URL` sends the pings to another endpoint that accepts the same JSON body, e.g. your own.
 

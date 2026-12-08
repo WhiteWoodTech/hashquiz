@@ -38,10 +38,10 @@ describe('Telemetry', () => {
     expect(sent).toEqual([])
   })
 
-  test('the default endpoint is the hashquiz.ai Worker', async () => {
+  test('the default endpoint is the hashquiz.dev Worker', async () => {
     const { t, sent } = make({ url: undefined })
     await t.flush('start')
-    expect(sent[0]!.url).toBe('https://hashquiz.ai/api/telemetry')
+    expect(sent[0]!.url).toBe('https://hashquiz.dev/api/telemetry')
   })
 
   test('a ping holds counters only, then they reset', async () => {

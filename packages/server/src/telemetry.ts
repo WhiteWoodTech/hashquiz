@@ -10,11 +10,11 @@ import { resolve } from 'node:path'
  * made by the browser) stay in memory to be counted; no id, pseudo, e-mail, deck, IP or host name
  * is sent. A failed ping is dropped silently, never retried.
  *
- * Pings are POSTed as JSON to `https://hashquiz.ai/api/telemetry` (a Worker of WhiteWoodTech/hashquiz-ai-website
+ * Pings are POSTed as JSON to `https://hashquiz.dev/api/telemetry` (a Worker of WhiteWoodTech/hashquiz-community-website
  * that stores them in Supabase); `HASHQUIZ_TELEMETRY_URL` sends them elsewhere.
  */
 
-export const DEFAULT_TELEMETRY_URL = 'https://hashquiz.ai/api/telemetry'
+export const DEFAULT_TELEMETRY_URL = 'https://hashquiz.dev/api/telemetry'
 
 /** Time between two pings while the server runs (only sent when something happened). */
 export const TELEMETRY_INTERVAL_MS = 6 * 60 * 60 * 1000

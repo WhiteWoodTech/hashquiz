@@ -49,6 +49,16 @@ Open `http://localhost:3031/host/` on the projector, players scan the QR code (s
 A ready-to-deploy decks repository (Vercel + Supabase) is in
 [`maxime-lenne/hashquiz-decks`](https://github.com/maxime-lenne/hashquiz-decks).
 
+No Bun? Run a `decks/` folder with Docker ([`docs/DOCKER.md`](docs/DOCKER.md)):
+
+```bash
+docker run --rm -it -p 3030-3032:3030-3032 -v "$PWD:/data" \
+  -e HASHQUIZ_PUBLIC_HOST=<your LAN IP> ghcr.io/whitewoodtech/hashquiz:beta
+```
+
+Telemetry is off by default. `HASHQUIZ_TELEMETRY=1` sends anonymous counters (version, number of games and
+players, never names or content); see [`docs/TELEMETRY.md`](docs/TELEMETRY.md).
+
 ## Features
 
 - **`.hashquiz.md` format** — write quizzes in Markdown with YAML frontmatter
@@ -277,6 +287,8 @@ See [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) for the full file m
 | [`docs/FEATURES.md`](docs/FEATURES.md) | Feature list and roadmap |
 | [`docs/TASKS.md`](docs/TASKS.md) | Task backlog |
 | [`docs/LICENSING.md`](docs/LICENSING.md) | Licensing model and FAQ |
+| [`docs/DOCKER.md`](docs/DOCKER.md) | Docker image: run a decks folder, QR code, tags |
+| [`docs/TELEMETRY.md`](docs/TELEMETRY.md) | Opt-in anonymous telemetry: what is sent, how to turn it off |
 | [`docs/REPOSITORY_TOOLING.md`](docs/REPOSITORY_TOOLING.md) | Commits, linting, hooks, release, config files |
 
 ## License

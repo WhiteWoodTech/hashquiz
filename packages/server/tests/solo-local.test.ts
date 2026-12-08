@@ -6,6 +6,7 @@ import { SoloSession, type SoloRunSubmission } from '@hashquiz/core'
 import { deckVersion } from '@hashquiz/core/decks'
 import { parseQuizFile } from '@hashquiz/parser'
 import { HashQuizServer } from '../src/server'
+import { Telemetry } from '../src/telemetry'
 
 const QUIZ = resolve(import.meta.dir, '../../../tests/fixtures/demo.hashquiz.md')
 const DEMO = readFileSync(QUIZ, 'utf-8')
@@ -39,7 +40,7 @@ function open(url: string): Promise<{ ws: WebSocket; messages: Msg[] }> {
 
 let lastDir = ''
 
-function start(withDecks = true, dbPath?: (dir: string) => string): number {
+function start(withDecks = true, dbPath?: (dir: string) => string, telemetry?: Telemetry): number {
   const dir = mkdtempSync(join(tmpdir(), 'solo-local-'))
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(join(dir, DECK), DEMO)
@@ -49,6 +50,7 @@ function start(withDecks = true, dbPath?: (dir: string) => string): number {
     // Port 0: the OS picks a free port (a random fixed one could collide with a port in use on CI).
     port: 0,
     graceMs: 0,
+    ...(telemetry ? { telemetry } : {}),
     ...(withDecks ? { decksDir: dir, soloDbPath: dbPath ? dbPath(dir) : join(dir, 'db', 'solo.db') } : {}),
   })
   const port = server.start()
@@ -72,7 +74,8 @@ function play(source = DEMO): SoloRunSubmission {
 
 describe('HashQuizServer — local solo', () => {
   test('submit over HTTP reaches the leaderboard and a solo socket gets solo_new_run', async () => {
-    const port = start()
+    const telemetry = new Telemetry({ enabled: false, version: 'dev', runtime: 'source' })
+    const port = start(true, undefined, telemetry)
     const sock = await open(`ws://localhost:${port}/ws?role=solo&deck=${encodeURIComponent(DECK)}&key=k1`)
     await waitFor(() => sock.messages.find(m => m.type === 'solo_presence'))
 
@@ -89,6 +92,8 @@ describe('HashQuizServer — local solo', () => {
     expect(top.map(r => r.id)).toEqual([runId])
     const newRun = await waitFor(() => sock.messages.find(m => m.type === 'solo_new_run'))
     expect(newRun.deckId).toBe(DECK)
+    // Opt-in telemetry counts the finished run and the solo socket's anonymous key.
+    expect(telemetry.snapshot('stop')).toMatchObject({ solo_sessions: 1, unique_players: 1 })
   })
 
   test('a solo socket needs no join code and sees another socket\'s track', async () => {

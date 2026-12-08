@@ -52,6 +52,14 @@ from the environment:
 | `HASHQUIZ_INDEXABLE` | `true` lets search engines index the player pages: the home, `/quiz`, `/quiz/<slug>`, `/tags` and `/tags/<tag>` (default: `noindex`) |
 | `HASHQUIZ_HOST_INDEXABLE` | `true` lets search engines index the host pages `/host/` and `/host/tag/<tag>` (default: `noindex`) |
 
+`dev` reads `HASHQUIZ_PUBLIC_HOST` (address put in the QR code, for a container or a machine with several
+networks) and `HASHQUIZ_TELEMETRY`: telemetry is **off by default**, `1` sends anonymous counters only (version, live
+games, solo runs, distinct players; never names, e-mails or deck content). Details:
+[TELEMETRY.md](https://github.com/WhiteWoodTech/hashquiz/blob/develop/docs/TELEMETRY.md).
+
+The same CLI ships as a Docker image, `ghcr.io/whitewoodtech/hashquiz`
+([DOCKER.md](https://github.com/WhiteWoodTech/hashquiz/blob/develop/docs/DOCKER.md)).
+
 ### Search engines and link previews
 
 The player page ships a description, Open Graph tags and a 1200×630 `og.png`, a web app manifest and its icons.

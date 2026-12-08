@@ -19,9 +19,15 @@ import { networkInterfaces } from 'node:os'
 import { resolve } from 'node:path'
 import type { Server, ServerWebSocket } from 'bun'
 import { collectDecks } from './web-assets'
+import type { Telemetry } from './telemetry'
 
-/** Get the first non-loopback IPv4 address (for QR code URL) */
+/**
+ * Address players use to reach this machine (QR code URL): `HASHQUIZ_PUBLIC_HOST` when set (a Docker
+ * container only sees its own bridge address), else the first non-loopback IPv4 address.
+ */
 function getLocalIP(): string {
+  const publicHost = process.env['HASHQUIZ_PUBLIC_HOST']?.trim()
+  if (publicHost) return publicHost
   const nets = networkInterfaces()
   for (const ifaces of Object.values(nets)) {
     for (const iface of ifaces ?? []) {
@@ -59,6 +65,8 @@ export interface HashQuizServerOptions {
   decksDir?: string
   /** SQLite file of the local solo leaderboard. Defaults to `.hashquiz/solo.db` in the working directory. */
   soloDbPath?: string
+  /** Opt-in usage counters (live games, solo runs, distinct players); nothing is counted without it. */
+  telemetry?: Telemetry | undefined
 }
 
 /** Longest accepted `deck` / `key` query value of a solo socket. */
@@ -174,8 +182,10 @@ export class HashQuizServer {
   private graceTimers: Map<string, ReturnType<typeof setTimeout>> = new Map()
   private server: Server<WsData> | null = null
   private solo: SoloService | null = null
+  private telemetry: Telemetry | null
 
   constructor(options: HashQuizServerOptions) {
+    this.telemetry = options.telemetry ?? null
     this.port = options.port ?? 3030
     this.quizFile = options.quizFile
     this.joinCode = generateJoinCode()
@@ -263,7 +273,10 @@ export class HashQuizServer {
 
         if (self.solo) {
           const res = await self.solo.http(req)
-          if (res) return res
+          if (res) {
+            if (req.method === 'POST' && url.pathname === '/solo/runs' && res.ok) self.telemetry?.soloSession()
+            return res
+          }
         }
 
         // Player join page
@@ -284,6 +297,7 @@ export class HashQuizServer {
           if (isSolo(data)) {
             if (!self.solo) return
             ws.subscribe(soloTopic(data.deckId))
+            self.telemetry?.player(data.key)
             data.conn = soloConn(ws, data.deckId, data.key)
             self.solo.hub.open(data.conn)
             return
@@ -339,6 +353,7 @@ export class HashQuizServer {
                 delete existing.disconnectedAt
               }
               const isRejoin = self.engine.addPlayer(player)
+              self.telemetry?.player(playerId)
               if (isRejoin) {
                 ws.send(JSON.stringify({
                   type: 'state_snapshot',
@@ -374,6 +389,7 @@ export class HashQuizServer {
             const { role } = ws.data as { role: string }
 
             if (role === 'host' && msg.type === 'host_start') {
+              self.telemetry?.liveSession()
               void self.engine.start()
             }
 

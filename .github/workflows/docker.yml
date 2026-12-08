@@ -1,0 +1,41 @@
+name: Docker
+
+# Builds the image (no push) when a pull request touches it, so a broken
+# Dockerfile shows before a release. Publishing happens in release.yml.
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - scripts/pack.ts
+      - packages/server/**
+      - .github/workflows/docker.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build image
+        run: docker build -t hashquiz:ci .
+
+      - name: Smoke test
+        run: |
+          mkdir -p smoke/decks
+          cp tests/fixtures/demo.hashquiz.md smoke/decks/
+          chmod -R a+rwX smoke
+          docker run --rm -v "$PWD/smoke:/data" hashquiz:ci check decks/demo.hashquiz.md
+          docker run -d --name hq -p 3030-3032:3030-3032 -v "$PWD/smoke:/data" hashquiz:ci
+          for i in $(seq 1 20); do curl -fsS http://localhost:3031/host/ > /dev/null && break; sleep 1; done
+          curl -fsS http://localhost:3031/host/ > /dev/null
+          curl -fsS http://localhost:3032/decks.json | grep -q demo.hashquiz.md
+          docker logs hq
+          docker rm -f hq

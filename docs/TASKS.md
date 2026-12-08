@@ -113,6 +113,9 @@ Deployment settings (domains, Vercel variables, Search Console) and the static s
 
 ## Completed
 
+- [x] Docker image `ghcr.io/whitewoodtech/hashquiz` (local room mode on a mounted decks folder,
+      `HASHQUIZ_PUBLIC_HOST` for the QR code, published by the release workflow) and opt-in anonymous telemetry
+      (`HASHQUIZ_TELEMETRY`, `telemetry_pings` table); see [`DOCKER.md`](DOCKER.md) and [`TELEMETRY.md`](TELEMETRY.md)
 - [x] Unified quiz navigation: one page per quiz `/quiz/<slug>` (solo intro look, solo / room toggle, solo run on
       `/quiz/<slug>/solo`, room join on `/quiz/<slug>/host`, « Créer un salon » → `/host/?quiz=<slug>`), `/quiz` with
       the home's look, top 20 tags on the home, `/tags` and `/tags/<tag>`; the violet catalogue and

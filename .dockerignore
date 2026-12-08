@@ -1,0 +1,11 @@
+.git
+**/node_modules
+dist
+pkg
+decks
+.hashquiz
+**/.env
+**/.env.*
+.claude
+docs/superpowers
+.superpowers

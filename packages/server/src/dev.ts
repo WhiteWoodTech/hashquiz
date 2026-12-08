@@ -7,6 +7,7 @@ import { findMonorepoRoot, findWebDist } from './web-dist'
 import { collectDecks, renderDecksJson } from './web-assets'
 import { repoDecksDir } from './vite-plugin'
 import { THEME_FILE, linkTheme } from './theme'
+import { Telemetry, type TelemetryRuntime } from './telemetry'
 
 /**
  * What `hashquiz dev <arg>` runs. A file is the room deck; the decks folder (host list, solo decks) is
@@ -41,9 +42,12 @@ export function resolveDevTarget(
 export function devCommand(arg: string, port?: number, decksFlag?: string): void {
   const repo = findMonorepoRoot()
   const { quizFile: absPath, decksDir } = resolveDevTarget(arg, { decksFlag, repoRoot: repo })
-  const server = new HashQuizServer({ quizFile: absPath, port, decksDir })
+  const runtime: TelemetryRuntime = repo ? 'source' : process.env['HASHQUIZ_RUNTIME'] === 'docker' ? 'docker' : 'npm'
+  const telemetry = Telemetry.fromEnv(runtime)
+  const server = new HashQuizServer({ quizFile: absPath, port, decksDir, telemetry })
   server.start()
   console.log(`  Room deck: ${absPath}\n  Decks:     ${decksDir}\n`)
+  telemetry.start()
 
   const children: ChildProcess[] = []
   if (repo) {
@@ -64,11 +68,18 @@ export function devCommand(arg: string, port?: number, decksFlag?: string): void
     serveStatic(web, 3032, '/', decksDir, pub)
     if (pub && existsSync(join(pub, THEME_FILE))) console.log(`  Theme:      ${join(pub, THEME_FILE)}`)
     console.log('  Host app:   http://localhost:3031/host/\n  Player app: http://localhost:3032/\n')
+    if (runtime === 'docker' && !process.env['HASHQUIZ_PUBLIC_HOST']) {
+      console.log('  Docker: set HASHQUIZ_PUBLIC_HOST to this machine\'s LAN IP so the QR code reaches phones\n')
+    }
   }
 
-  const stop = () => { for (const c of children) c.kill(); process.exit(0) }
-  process.on('SIGINT', stop)
-  process.on('SIGTERM', stop)
+  const stop = async () => {
+    for (const c of children) c.kill()
+    await telemetry.stop()
+    process.exit(0)
+  }
+  process.on('SIGINT', () => { void stop() })
+  process.on('SIGTERM', () => { void stop() })
 
   watch(absPath, () => {
     console.log(`\n  📄 ${absPath} changed. Restart server to reload.\n`)

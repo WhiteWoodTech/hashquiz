@@ -142,7 +142,8 @@ hashquiz/
 │   │   └── src/
 │   │       ├── cli.ts               # CLI entry — `hashquiz dev | check | build | supabase deploy`
 │   │       ├── server.ts            # HashQuizServer — Bun HTTP + WebSocket
-│   │       └── dev.ts               # devCommand — spawns Vite apps
+│   │       ├── dev.ts               # devCommand — spawns Vite apps
+│   │       └── telemetry.ts         # Opt-in anonymous usage counters (HASHQUIZ_TELEMETRY)
 │   ├── theme-default/               # @hashquiz/theme-default (new look: Inter + IBM Plex Mono)
 │   │   ├── package.json
 │   │   ├── index.ts
@@ -189,6 +190,7 @@ hashquiz/
 ├── tests/
 │   └── fixtures/
 │       └── demo.hashquiz.md         # Test fixture deck (`solo: true`), also the monorepo dev deck
+├── Dockerfile                       # ghcr.io/whitewoodtech/hashquiz image (`hashquiz dev decks` in /data)
 ├── LICENSE.md                       # Licensing overview + HashQuiz Sustainable Use License
 ├── LICENSE_EE.md                    # HashQuiz Enterprise License
 └── CLA.md                           # Contributor License Agreement
@@ -214,6 +216,7 @@ Licensing per directory is described in [`LICENSING.md`](./LICENSING.md): `packa
 | `packages/server/src/server.ts` | Bun HTTP+WS server, handles all WS messages |
 | `packages/server/src/build.ts` | `hashquiz build`: static site = prebuilt apps + `host/decks.json` + `decks.json` (player) + `hashquiz-config.js` |
 | `packages/server/src/web-assets.ts` | `collectDecks`: the deck id rule (path relative to the decks folder), shared by both apps and `hashquiz build` |
+| `packages/server/src/telemetry.ts` | Opt-in anonymous counters of `hashquiz dev` (docs/TELEMETRY.md) |
 | `packages/server/src/vite-plugin.ts` | Serves/emits `decks.json` and `hashquiz-config.js` for the Vite apps |
 | `packages/core/src/runtime-config.ts` | Runtime settings read by both apps (transport, Supabase, solo scoring, player URL) |
 | `packages/core/src/decks.ts` | Deck manifest parsing, `deckVersion` (content hash), `deckInfo` (card data) |

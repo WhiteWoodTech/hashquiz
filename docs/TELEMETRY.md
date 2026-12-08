@@ -37,14 +37,13 @@ A ping that fails (offline room, blocked network) is dropped, never retried, and
 
 ## Where pings go
 
-To the HashQuiz Supabase project, table `public.telemetry_pings` (migration
-`packages/backend-supabase/supabase/migrations/20261208010000_telemetry_pings.sql`): anyone can insert a row, nobody
-can read the table with the public key. The endpoint is baked into the npm package and the image at release time
-from the `TELEMETRY_URL` repository variable and the `TELEMETRY_KEY` secret (the project's public anon key).
+To `https://hashquiz.ai/api/telemetry`, a Cloudflare Worker of
+[hashquiz-ai-website](https://github.com/WhiteWoodTech/hashquiz-ai-website) (`src/worker/telemetry.ts`). It keeps the
+fields above only, refuses anything else, and inserts the row into the `public.telemetry_pings` table of the HashQuiz
+Supabase project (migration `packages/backend-supabase/supabase/migrations/20261208010000_telemetry_pings.sql`). The
+caller's IP address is neither stored nor logged. The CLI holds no key.
 
-`HASHQUIZ_TELEMETRY_URL` and `HASHQUIZ_TELEMETRY_KEY` override them, e.g. to send pings to your own Supabase project
-after `hashquiz supabase deploy`. A build without an endpoint (from the sources, or a release made without the
-variable) sends nothing even when telemetry is on.
+`HASHQUIZ_TELEMETRY_URL` sends the pings to another endpoint that accepts the same JSON body, e.g. your own.
 
 ## Why
 

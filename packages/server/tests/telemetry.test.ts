@@ -10,7 +10,7 @@ type Sent = { url: string; init: RequestInit }
 function make(over: Partial<TelemetryOptions> = {}): { t: Telemetry; sent: Sent[] } {
   const sent: Sent[] = []
   const t = new Telemetry({
-    enabled: true, version: '1.2.3', runtime: 'docker', os: 'linux', url: 'https://x.supabase.co/', key: 'anon',
+    enabled: true, version: '1.2.3', runtime: 'docker', os: 'linux', url: 'https://example.test/api/telemetry',
     fetch: async (url, init) => { sent.push({ url, init }); return new Response(null, { status: 201 }) },
     log: () => {},
     ...over,
@@ -38,12 +38,10 @@ describe('Telemetry', () => {
     expect(sent).toEqual([])
   })
 
-  test('on without an endpoint: nothing is sent', async () => {
-    const { t, sent } = make({ url: '' })
-    expect(t.active).toBe(false)
-    t.player('p1')
-    await t.flush('stop')
-    expect(sent).toEqual([])
+  test('the default endpoint is the hashquiz.ai Worker', async () => {
+    const { t, sent } = make({ url: undefined })
+    await t.flush('start')
+    expect(sent[0]!.url).toBe('https://hashquiz.ai/api/telemetry')
   })
 
   test('a ping holds counters only, then they reset', async () => {
@@ -56,8 +54,7 @@ describe('Telemetry', () => {
     t.player('p2')
     await t.flush('periodic')
     expect(sent).toHaveLength(1)
-    expect(sent[0]!.url).toBe('https://x.supabase.co/rest/v1/telemetry_pings')
-    expect((sent[0]!.init.headers as Record<string, string>)['apikey']).toBe('anon')
+    expect(sent[0]!.url).toBe('https://example.test/api/telemetry')
     expect(body(sent[0]!)).toEqual({
       event: 'periodic', version: '1.2.3', runtime: 'docker', os: 'linux',
       live_sessions: 1, solo_sessions: 2, unique_players: 2,

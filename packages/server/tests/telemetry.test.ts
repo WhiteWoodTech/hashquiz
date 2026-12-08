@@ -44,6 +44,14 @@ describe('Telemetry', () => {
     expect(sent[0]!.url).toBe('https://hashquiz.dev/api/telemetry')
   })
 
+  test('the start line says where pings go', async () => {
+    const lines: string[] = []
+    const { t } = make({ log: (line) => lines.push(line) })
+    t.start()
+    await t.stop()
+    expect(lines.join('')).toContain('sent to https://example.test/api/telemetry')
+  })
+
   test('a ping holds counters only, then they reset', async () => {
     const { t, sent } = make()
     t.liveSession()

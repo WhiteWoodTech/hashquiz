@@ -130,11 +130,11 @@ export class Telemetry {
     }
   }
 
-  /** Start ping, then a periodic one. Prints how to turn it off. */
+  /** Start ping, then a periodic one. Prints where pings go and how to turn it off. */
   start(intervalMs = TELEMETRY_INTERVAL_MS): void {
     const log = this.o.log ?? console.log
     if (!this.active) return
-    log('  Telemetry:  on, anonymous counters only (unset HASHQUIZ_TELEMETRY to turn it off)\n')
+    log(`  Telemetry:  on, anonymous counters only, sent to ${this.url} (unset HASHQUIZ_TELEMETRY to turn it off)\n`)
     void this.flush('start')
     this.timer = setInterval(() => { void this.flush('periodic') }, intervalMs)
     this.timer.unref?.()

@@ -40,12 +40,6 @@ const result = await Bun.build({
   outdir: resolve(out, 'bin'),
   naming: `${PACKAGE_NAME}.js`,
   target: 'bun',
-  // Default endpoint of the opt-in telemetry (packages/server/src/telemetry.ts), from the release
-  // workflow's repository variables. Empty: an opted-in CLI sends nothing unless HASHQUIZ_TELEMETRY_URL is set.
-  define: {
-    __HASHQUIZ_TELEMETRY_URL__: JSON.stringify(process.env['HASHQUIZ_PACK_TELEMETRY_URL'] ?? ''),
-    __HASHQUIZ_TELEMETRY_KEY__: JSON.stringify(process.env['HASHQUIZ_PACK_TELEMETRY_KEY'] ?? ''),
-  },
 })
 if (!result.success) {
   for (const log of result.logs) console.error(log)

@@ -19,13 +19,7 @@ COPY . .
 # No lifecycle scripts: the root `prepare` installs git hooks, useless here.
 RUN bun install --frozen-lockfile --ignore-scripts
 ARG HASHQUIZ_VERSION=0.0.0-docker
-# Default endpoint of the opt-in telemetry (see docs/TELEMETRY.md). The key is the public anon key,
-# passed as a build secret only to keep it out of the image history.
-ARG HASHQUIZ_PACK_TELEMETRY_URL=""
-RUN --mount=type=secret,id=telemetry_key,required=false \
-    HASHQUIZ_PACK_TELEMETRY_KEY="$(cat /run/secrets/telemetry_key 2>/dev/null || true)" \
-    HASHQUIZ_PACK_TELEMETRY_URL="$HASHQUIZ_PACK_TELEMETRY_URL" \
-    bun scripts/pack.ts "$HASHQUIZ_VERSION"
+RUN bun scripts/pack.ts "$HASHQUIZ_VERSION"
 
 FROM oven/bun:1-slim
 ARG HASHQUIZ_VERSION=0.0.0-docker

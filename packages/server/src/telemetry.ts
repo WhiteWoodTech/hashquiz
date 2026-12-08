@@ -10,15 +10,11 @@ import { resolve } from 'node:path'
  * made by the browser) stay in memory to be counted; no id, pseudo, e-mail, deck, IP or host name
  * is sent. A failed ping is dropped silently, never retried.
  *
- * The endpoint is a PostgREST table (`telemetry_pings`, insert only), `HASHQUIZ_TELEMETRY_URL` and
- * `HASHQUIZ_TELEMETRY_KEY` override the defaults baked into the npm package by `scripts/pack.ts`.
+ * Pings are POSTed as JSON to `https://hashquiz.ai/api/telemetry` (a Worker of WhiteWoodTech/hashquiz-ai-website
+ * that stores them in Supabase); `HASHQUIZ_TELEMETRY_URL` sends them elsewhere.
  */
 
-declare const __HASHQUIZ_TELEMETRY_URL__: string | undefined
-declare const __HASHQUIZ_TELEMETRY_KEY__: string | undefined
-
-const BAKED_URL = typeof __HASHQUIZ_TELEMETRY_URL__ === 'string' ? __HASHQUIZ_TELEMETRY_URL__ : ''
-const BAKED_KEY = typeof __HASHQUIZ_TELEMETRY_KEY__ === 'string' ? __HASHQUIZ_TELEMETRY_KEY__ : ''
+export const DEFAULT_TELEMETRY_URL = 'https://hashquiz.ai/api/telemetry'
 
 /** Time between two pings while the server runs (only sent when something happened). */
 export const TELEMETRY_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -64,7 +60,6 @@ export interface TelemetryOptions {
   version: string
   runtime: TelemetryRuntime
   url?: string | undefined
-  key?: string | undefined
   os?: string
   fetch?: (url: string, init: RequestInit) => Promise<Response>
   log?: (line: string) => void
@@ -76,28 +71,25 @@ export class Telemetry {
   private players = new Set<string>()
   private timer: ReturnType<typeof setInterval> | null = null
   private readonly url: string
-  private readonly key: string
   private readonly fetch: (url: string, init: RequestInit) => Promise<Response>
 
   constructor(private readonly o: TelemetryOptions) {
-    this.url = (o.url || BAKED_URL).replace(/\/+$/, '')
-    this.key = o.key || BAKED_KEY
+    this.url = o.url || DEFAULT_TELEMETRY_URL
     this.fetch = o.fetch ?? ((url, init) => fetch(url, init))
   }
 
-  /** On and with somewhere to send pings. */
+  /** On: the user opted in. */
   get active(): boolean {
-    return this.o.enabled && this.url !== ''
+    return this.o.enabled
   }
 
-  /** From the environment: opt-in flag, endpoint overrides. */
+  /** From the environment: opt-in flag, endpoint override. */
   static fromEnv(runtime: TelemetryRuntime, env: Env = process.env): Telemetry {
     return new Telemetry({
       enabled: telemetryEnabled(env),
       version: cliVersion(),
       runtime,
-      url: env['HASHQUIZ_TELEMETRY_URL'],
-      key: env['HASHQUIZ_TELEMETRY_KEY'],
+      url: env['HASHQUIZ_TELEMETRY_URL']?.trim(),
     })
   }
 
@@ -126,15 +118,10 @@ export class Telemetry {
     this.live = 0
     this.solo = 0
     this.players.clear()
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', Prefer: 'return=minimal' }
-    if (this.key) {
-      headers['apikey'] = this.key
-      headers['Authorization'] = `Bearer ${this.key}`
-    }
     try {
-      await this.fetch(`${this.url}/rest/v1/telemetry_pings`, {
+      await this.fetch(this.url, {
         method: 'POST',
-        headers,
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(ping),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       })
@@ -146,11 +133,7 @@ export class Telemetry {
   /** Start ping, then a periodic one. Prints how to turn it off. */
   start(intervalMs = TELEMETRY_INTERVAL_MS): void {
     const log = this.o.log ?? console.log
-    if (!this.o.enabled) return
-    if (!this.active) {
-      log('  Telemetry:  on, but no endpoint in this build (set HASHQUIZ_TELEMETRY_URL): nothing is sent\n')
-      return
-    }
+    if (!this.active) return
     log('  Telemetry:  on, anonymous counters only (unset HASHQUIZ_TELEMETRY to turn it off)\n')
     void this.flush('start')
     this.timer = setInterval(() => { void this.flush('periodic') }, intervalMs)

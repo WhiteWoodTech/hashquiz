@@ -15,14 +15,10 @@ name: Release
 # (linux/amd64 + linux/arm64): `<version>` plus `beta` (develop) or `latest`
 # (main). See docs/DOCKER.md.
 #
-# Variables (optional): TELEMETRY_URL, the default endpoint of the opt-in
-# telemetry baked into the npm package and the image (docs/TELEMETRY.md).
-#
 # Secrets:
 # - NPM_TOKEN: npm token allowed to publish the hashquiz package
 # - RELEASE_TOKEN: PAT of a repository admin, to push the release commit to the
 #   protected main branch (GITHUB_TOKEN cannot). See docs/DEPLOY.md.
-# - TELEMETRY_KEY (optional): public anon key going with TELEMETRY_URL
 
 on:
   push:
@@ -85,9 +81,6 @@ jobs:
 
       # Stages pkg/ (CLI bundle + prebuilt apps); semantic-release sets its version
       - name: Build npm package
-        env:
-          HASHQUIZ_PACK_TELEMETRY_URL: ${{ vars.TELEMETRY_URL }}
-          HASHQUIZ_PACK_TELEMETRY_KEY: ${{ secrets.TELEMETRY_KEY }}
         run: bun run pack
 
       - name: Release
@@ -131,9 +124,6 @@ jobs:
           push: true
           build-args: |
             HASHQUIZ_VERSION=${{ steps.released.outputs.version }}
-            HASHQUIZ_PACK_TELEMETRY_URL=${{ vars.TELEMETRY_URL }}
-          secrets: |
-            telemetry_key=${{ secrets.TELEMETRY_KEY }}
           tags: |
             ghcr.io/whitewoodtech/hashquiz:${{ steps.released.outputs.version }}
             ghcr.io/whitewoodtech/hashquiz:${{ github.ref_name == 'main' && 'latest' || 'beta' }}

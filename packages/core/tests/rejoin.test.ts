@@ -150,7 +150,7 @@ describe('GameEngine — rejoin protocol', () => {
     const snap = engine.buildSnapshot('p1', quizMeta)
     expect(snap.phase).toBe('revealed')
     expect(snap.reveal?.correct).toEqual([correct])
-    expect(snap.reveal?.scores.find(s => s.playerId === 'p1')?.score).toBeGreaterThan(0)
+    expect(snap.reveal?.scores.find(s => s.playerId === engine.publicIdOf('p1'))?.score).toBeGreaterThan(0)
     expect(snap.deadlineMs).toBeUndefined()
   })
 
@@ -171,7 +171,8 @@ describe('GameEngine — rejoin protocol', () => {
     const snap = engine.buildSnapshot('p1', quizMeta)
     expect(snap.phase).toBe('finished')
     expect(snap.podium).toBeDefined()
-    expect(snap.podium![0]?.playerId).toBe('p1')
+    expect(snap.podium![0]?.playerId).toBe(engine.publicIdOf('p1')!)
+    expect(snap.selfId).toBe(engine.publicIdOf('p1')!)
   })
 
   test('markPlayerDisconnected then removePlayer broadcasts player_left exactly once', () => {

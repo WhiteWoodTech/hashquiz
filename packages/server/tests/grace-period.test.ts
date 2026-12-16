@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { HashQuizServer } from '../src/server'
 import { resolve } from 'node:path'
+import { pid } from './player-id'
 
 const QUIZ = resolve(import.meta.dir, '../../../tests/fixtures/demo.hashquiz.md')
 
@@ -43,17 +44,18 @@ async function makeServer(graceMs: number): Promise<ServerHandle> {
   return { port, server, joinCode, hostToken }
 }
 
-function joinPlayer(port: number, joinCode: string, playerId: string, pseudo: string): Promise<{ ws: WebSocket; messages: unknown[] }> {
+/** Join as `name` (a readable stand-in for the private id); resolves with the public alias the room sees. */
+function joinPlayer(port: number, joinCode: string, name: string, pseudo: string): Promise<{ ws: WebSocket; messages: unknown[]; alias: string }> {
   const messages: unknown[] = []
-  const ws = new WebSocket(`ws://localhost:${port}/ws?role=player&id=${playerId}&code=${joinCode}`)
+  const ws = new WebSocket(`ws://localhost:${port}/ws?role=player&id=${pid(name)}&code=${joinCode}`)
   return new Promise((resolveJ, rejectJ) => {
     const t = setTimeout(() => rejectJ(new Error('player join timeout')), 2000)
     ws.onmessage = (e) => {
-      const d = JSON.parse(String(e.data)) as { type: string }
+      const d = JSON.parse(String(e.data)) as { type: string; player?: { id: string }; snapshot?: { selfId?: string } }
       messages.push(d)
       if (d.type === 'joined' || d.type === 'state_snapshot') {
         clearTimeout(t)
-        resolveJ({ ws, messages })
+        resolveJ({ ws, messages, alias: d.player?.id ?? d.snapshot?.selfId ?? '' })
       }
     }
     ws.onopen = () => {
@@ -71,14 +73,15 @@ describe('HashQuizServer — grace period and rejoin', () => {
     await new Promise<void>(r => { hostWs.onopen = () => r() })
     hostWs.onmessage = e => hostMessages.push(JSON.parse(String(e.data)))
 
-    const { ws: playerWs } = await joinPlayer(port, joinCode, 'p1', 'Alice')
+    const { ws: playerWs, alias } = await joinPlayer(port, joinCode, 'p1', 'Alice')
     // Wait for host to see the player_joined
-    await waitFor(() => hostMessages.find(m => m.type === 'player_joined' && m.player?.id === 'p1'))
+    await waitFor(() => hostMessages.find(m => m.type === 'player_joined' && m.player?.id === alias))
     playerWs.close()
 
     // Reconnect well before graceMs expires
     await new Promise(r => setTimeout(r, 100))
-    const { messages: m2 } = await joinPlayer(port, joinCode, 'p1', 'Alice')
+    const { messages: m2, alias: again } = await joinPlayer(port, joinCode, 'p1', 'Alice')
+    expect(again).toBe(alias)
 
     // We should get a state_snapshot (rejoin), not a fresh 'joined'
     const snapshotMsg = m2.find((m): m is { type: 'state_snapshot' } =>
@@ -87,7 +90,7 @@ describe('HashQuizServer — grace period and rejoin', () => {
 
     // Wait a moment then verify the host never saw player_left for p1
     await new Promise(r => setTimeout(r, 200))
-    const leftEvents = hostMessages.filter(m => m.type === 'player_left' && m.playerId === 'p1')
+    const leftEvents = hostMessages.filter(m => m.type === 'player_left' && m.playerId === alias)
     expect(leftEvents).toHaveLength(0)
     hostWs.close()
   })
@@ -103,8 +106,8 @@ describe('HashQuizServer — grace period and rejoin', () => {
     await waitFor(() => hostMessages.find(m => m.type === 'host_connected'))
 
     // Player joins and waits for the lobby ack
-    const { ws: p1, messages: pMsgs } = await joinPlayer(port, joinCode, 'pq1', 'Carol')
-    await waitFor(() => hostMessages.find(m => m.type === 'player_joined' && m.player?.id === 'pq1'))
+    const { ws: p1, messages: pMsgs, alias } = await joinPlayer(port, joinCode, 'pq1', 'Carol')
+    await waitFor(() => hostMessages.find(m => m.type === 'player_joined' && m.player?.id === alias))
 
     // Host starts the game
     hostWs.send(JSON.stringify({ type: 'host_start' }))
@@ -133,7 +136,7 @@ describe('HashQuizServer — grace period and rejoin', () => {
     hostWs.send(JSON.stringify({ type: 'host_reveal' }))
     const reveal = await waitFor(() => hostMessages.find((m): m is { type: 'answer_revealed'; scores: Array<{ playerId: string; score: number; delta: number }> } =>
       (m as { type: string }).type === 'answer_revealed'))
-    const myScore = reveal.scores.find(s => s.playerId === 'pq1')
+    const myScore = reveal.scores.find(s => s.playerId === alias)
     expect(myScore).toBeDefined()
     // delta is 0 if firstChoice is wrong, >0 if right — either way the player was scored,
     // proving the late submission was accepted.
@@ -154,8 +157,8 @@ describe('HashQuizServer — grace period and rejoin', () => {
     const hostConnected = await waitFor(() => hostMessages.find((m): m is { type: 'host_connected'; totalQuestions: number } =>
       (m as { type: string }).type === 'host_connected')) as { type: 'host_connected'; totalQuestions: number }
 
-    const { ws: pws } = await joinPlayer(port, joinCode, 'pf1', 'Dave')
-    await waitFor(() => hostMessages.find(m => m.type === 'player_joined' && m.player?.id === 'pf1'))
+    const { ws: pws, alias } = await joinPlayer(port, joinCode, 'pf1', 'Dave')
+    await waitFor(() => hostMessages.find(m => m.type === 'player_joined' && m.player?.id === alias))
 
     hostWs.send(JSON.stringify({ type: 'host_start' }))
     // Step through every question by reveal+next
@@ -176,7 +179,7 @@ describe('HashQuizServer — grace period and rejoin', () => {
       (m as { type: string }).type === 'state_snapshot'))
     expect(snap.snapshot.phase).toBe('finished')
     expect(snap.snapshot.podium).toBeDefined()
-    expect(snap.snapshot.podium!.some(p => p.playerId === 'pf1')).toBe(true)
+    expect(snap.snapshot.podium!.some(p => p.playerId === alias)).toBe(true)
 
     hostWs.close()
   })
@@ -188,13 +191,13 @@ describe('HashQuizServer — grace period and rejoin', () => {
     await new Promise<void>(r => { hostWs.onopen = () => r() })
     hostWs.onmessage = e => hostMessages.push(JSON.parse(String(e.data)))
 
-    const { ws: playerWs } = await joinPlayer(port, joinCode, 'p2', 'Bob')
-    await waitFor(() => hostMessages.find(m => m.type === 'player_joined' && m.player?.id === 'p2'))
+    const { ws: playerWs, alias } = await joinPlayer(port, joinCode, 'p2', 'Bob')
+    await waitFor(() => hostMessages.find(m => m.type === 'player_joined' && m.player?.id === alias))
     playerWs.close()
 
     // Wait past the grace period
     await new Promise(r => setTimeout(r, 400))
-    const leftEvents = hostMessages.filter(m => m.type === 'player_left' && m.playerId === 'p2')
+    const leftEvents = hostMessages.filter(m => m.type === 'player_left' && m.playerId === alias)
     expect(leftEvents).toHaveLength(1)
     hostWs.close()
   })

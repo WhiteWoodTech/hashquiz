@@ -3,7 +3,8 @@ import type { IRealtimeTransport } from './transport'
 import { GameEvents, type StateSnapshot } from './events'
 import { calcPoints } from './scoring'
 import { serveQuestions, toPublic } from './selection'
-import type { GameState, PlayerState, Score, PodiumEntry, QuizInfo } from './types'
+import { newPublicId } from './types'
+import type { GameState, PlayerState, RoomPlayer, Score, PodiumEntry, QuizInfo } from './types'
 import { EMAIL_RE } from './solo-backend'
 
 /** Same bound as solo pseudos (`verifySoloRun`, `runs.pseudo`). */
@@ -68,22 +69,37 @@ export class GameEngine {
    * Add a player, or re-attach an existing one (preserving score).
    * Returns true if this was a rejoin of a known player (broadcasts player_rejoined),
    * false for a fresh player (broadcasts player_joined).
+   * A fresh player gets a public alias here: room events name players by it, never by `id`.
    */
   addPlayer(player: PlayerState): boolean {
-    player = { ...player, pseudo: cleanPseudo(player.pseudo), email: cleanEmail(player.email) }
+    const pseudo = cleanPseudo(player.pseudo)
+    const email  = cleanEmail(player.email)
     const existing = this.state.players.get(player.id)
     if (existing) {
-      // Preserve server-authoritative score and joinedAt; update mutable identity fields
+      // Preserve server-authoritative score, joinedAt and alias; update mutable identity fields
       // and clear any disconnect marker so the grace timer is effectively cancelled.
-      existing.pseudo = player.pseudo
-      existing.email  = player.email
+      existing.pseudo = pseudo
+      existing.email  = email
       delete existing.disconnectedAt
-      void this.transport.broadcast(this.channel, GameEvents.playerRejoined(player.id))
+      void this.transport.broadcast(this.channel, GameEvents.playerRejoined(existing.publicId))
       return true
     }
-    this.state.players.set(player.id, player)
-    void this.transport.broadcast(this.channel, GameEvents.playerJoined(player))
+    const admitted: RoomPlayer = { ...player, pseudo, email, publicId: this._freshPublicId() }
+    this.state.players.set(admitted.id, admitted)
+    void this.transport.broadcast(this.channel, GameEvents.playerJoined(admitted))
     return false
+  }
+
+  /** The public alias of a known player (by private id). */
+  publicIdOf(playerId: string): string | undefined {
+    return this.state.players.get(playerId)?.publicId
+  }
+
+  private _freshPublicId(): string {
+    const taken = new Set(Array.from(this.state.players.values(), p => p.publicId))
+    let id = newPublicId()
+    while (taken.has(id)) id = newPublicId()
+    return id
   }
 
   /** Mark a player as disconnected without removing them, so grace-period cleanup can handle it. */
@@ -94,9 +110,10 @@ export class GameEngine {
 
   /** Remove a player (disconnected past grace period, or kicked) */
   removePlayer(playerId: string): void {
-    if (!this.state.players.has(playerId)) return
+    const p = this.state.players.get(playerId)
+    if (!p) return
     this.state.players.delete(playerId)
-    void this.transport.broadcast(this.channel, GameEvents.playerLeft(playerId))
+    void this.transport.broadcast(this.channel, GameEvents.playerLeft(p.publicId))
   }
 
   /** Transition lobby → active, broadcast game_started + first question_started event */
@@ -134,6 +151,8 @@ export class GameEngine {
    * Refused once the answer has been revealed for this question.
    */
   submitAnswer(playerId: string, choiceIds: string[], answerTimeMs: number): void {
+    const player = this.state.players.get(playerId)
+    if (!player) return                                                // not in the room
     if (this.revealedForIdx === this.state.currentQuestionIdx) return  // already revealed
     if (this.pendingAnswers.has(playerId)) return                      // already answered
     // Keep only this question's choice ids, once each: they are tallied and broadcast in choiceCounts.
@@ -141,7 +160,7 @@ export class GameEngine {
     const ids = Array.isArray(choiceIds) ? [...new Set(choiceIds)].filter(id => known.has(id)) : []
     const ms = typeof answerTimeMs === 'number' && Number.isFinite(answerTimeMs) ? answerTimeMs : Number.MAX_SAFE_INTEGER
     this.pendingAnswers.set(playerId, { playerId, choiceIds: ids, answerTimeMs: ms })
-    void this.transport.broadcast(this.channel, GameEvents.answerSubmitted(playerId))
+    void this.transport.broadcast(this.channel, GameEvents.answerSubmitted(player.publicId))
   }
 
   /**
@@ -167,7 +186,7 @@ export class GameEngine {
 
       const delta = calcPoints(timeRemaining, isCorrect)
       player.score += delta
-      scores.push({ playerId: player.id, pseudo: player.pseudo, score: player.score, delta })
+      scores.push({ playerId: player.publicId, pseudo: player.pseudo, score: player.score, delta })
     }
 
     // Tally votes per choice id
@@ -208,7 +227,7 @@ export class GameEngine {
     delete this.state.currentQuestionDeadlineMs
     const podium: PodiumEntry[] = Array.from(this.state.players.values())
       .sort((a, b) => b.score - a.score)
-      .map((p, i) => ({ rank: i + 1, playerId: p.id, pseudo: p.pseudo, score: p.score }))
+      .map((p, i) => ({ rank: i + 1, playerId: p.publicId, pseudo: p.pseudo, score: p.score }))
     this.podium = podium
     await this.transport.broadcast(this.channel, GameEvents.gameEnded(podium))
   }
@@ -245,6 +264,7 @@ export class GameEngine {
     const status = this.state.status
     const currentIdx = this.state.currentQuestionIdx
     const oneShoot = this.quiz.meta.oneShoot ?? true
+    const self = player ? { selfId: player.publicId } : {}
 
     if (status === 'finished') {
       return {
@@ -252,6 +272,7 @@ export class GameEngine {
         quizMeta,
         totalScore,
         playerCount,
+        ...self,
         ...(this.podium ? { podium: this.podium } : {}),
       }
     }
@@ -267,6 +288,7 @@ export class GameEngine {
           quizMeta,
           totalScore,
           playerCount,
+          ...self,
           ...(question ? { question, questionIdx: currentIdx } : {}),
           reveal: this.lastReveal,
         }
@@ -277,6 +299,7 @@ export class GameEngine {
         quizMeta,
         totalScore,
         playerCount,
+        ...self,
         ...(question ? { question, questionIdx: currentIdx } : {}),
         ...(this.state.currentQuestionDeadlineMs !== undefined
           ? { deadlineMs: this.state.currentQuestionDeadlineMs }
@@ -285,6 +308,6 @@ export class GameEngine {
     }
 
     // lobby or idle
-    return { phase: 'lobby', quizMeta, totalScore, playerCount }
+    return { phase: 'lobby', quizMeta, totalScore, playerCount, ...self }
   }
 }

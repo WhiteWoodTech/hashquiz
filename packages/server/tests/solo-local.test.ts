@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import { pid } from './player-id'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -120,7 +121,7 @@ describe('HashQuizServer — local solo', () => {
 
   test('rooms still need the join code', async () => {
     const port = start()
-    const res = await fetch(`http://localhost:${port}/ws?role=player&id=p1`, { headers: { upgrade: 'websocket' } })
+    const res = await fetch(`http://localhost:${port}/ws?role=player&id=${pid('p1')}`, { headers: { upgrade: 'websocket' } })
     expect(res.status).toBe(403)
   })
 
@@ -149,7 +150,7 @@ describe('HashQuizServer — local solo', () => {
     expect(String(warn.mock.calls[0]?.[0])).toContain('solo')
     const solo = await fetch(`http://localhost:${port}/solo/count?deck=${DECK}`)
     expect(solo.headers.get('content-type')).toContain('text/html')
-    const room = await fetch(`http://localhost:${port}/ws?role=player&id=p1`, { headers: { upgrade: 'websocket' } })
+    const room = await fetch(`http://localhost:${port}/ws?role=player&id=${pid('p1')}`, { headers: { upgrade: 'websocket' } })
     expect(room.status).toBe(403)
   })
 

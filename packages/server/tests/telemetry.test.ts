@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { pid } from './player-id'
 import { resolve } from 'node:path'
 import { HashQuizServer } from '../src/server'
 import { Telemetry, telemetryEnabled, type TelemetryOptions } from '../src/telemetry'
@@ -96,7 +97,7 @@ describe('HashQuizServer telemetry', () => {
         }
       })
       for (const id of ['a', 'b']) {
-        const p = new WebSocket(`ws://localhost:${port}/ws?role=player&id=${id}&code=${code}`)
+        const p = new WebSocket(`ws://localhost:${port}/ws?role=player&id=${pid(id)}&code=${code}`)
         await new Promise(r => { p.onopen = r })
         const joined = new Promise(r => { p.onmessage = r })
         p.send(JSON.stringify({ type: 'player_join', pseudo: 'Alice', email: 'alice@example.com' }))

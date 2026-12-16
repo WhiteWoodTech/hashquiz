@@ -1,5 +1,12 @@
 export interface PlayerState {
+  /**
+   * Private id: the player's browser draws it (`newPlayerId`) and only that browser and the
+   * server or host know it. Whoever presents it is treated as this player, so it is never
+   * broadcast to the room: events carry `publicId` instead.
+   */
   id: string
+  /** Public alias the room sees in its events, set by `GameEngine.addPlayer`. */
+  publicId?: string
   pseudo: string
   email: string
   score: number
@@ -9,15 +16,42 @@ export interface PlayerState {
 }
 
 /**
- * What the rest of the room may see about a player. The email stays on the host side:
- * it is never broadcast to other players.
+ * What the rest of the room may see about a player: `id` is the public alias, never the
+ * private id, and the email stays on the host side.
  */
-export type PublicPlayer = Pick<PlayerState, 'id' | 'pseudo' | 'score' | 'joinedAt'>
+export interface PublicPlayer {
+  id: string
+  pseudo: string
+  score: number
+  joinedAt: number
+}
 
-export const toPublicPlayer = (p: PlayerState | PublicPlayer): PublicPlayer =>
-  ({ id: p.id, pseudo: p.pseudo, score: p.score, joinedAt: p.joinedAt })
+/** A player the engine has admitted, so with a public alias. */
+export type RoomPlayer = PlayerState & { publicId: string }
+
+export const toPublicPlayer = (p: RoomPlayer): PublicPlayer =>
+  ({ id: p.publicId, pseudo: p.pseudo, score: p.score, joinedAt: p.joinedAt })
+
+const PLAYER_ID_RE = /^[0-9a-f]{32}$/
+
+const randomHex = (bytes: number): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(bytes)), b => b.toString(16).padStart(2, '0')).join('')
+
+/**
+ * Draw a private player id: 128 random bits, hex. `crypto.getRandomValues` and not
+ * `crypto.randomUUID`, which browsers only expose on HTTPS or localhost pages, while players
+ * open the app on the LAN over plain http.
+ */
+export const newPlayerId = (): string => randomHex(16)
+
+/** True for an id shaped like `newPlayerId`'s; anything else is refused. */
+export const isPlayerId = (v: unknown): v is string => typeof v === 'string' && PLAYER_ID_RE.test(v)
+
+/** Draw a public alias. Short: it only needs to be unique within a room. */
+export const newPublicId = (): string => randomHex(6)
 
 export interface Score {
+  /** The player's public alias (`PublicPlayer.id`), never the private id. */
   playerId: string
   pseudo: string
   score: number
@@ -26,6 +60,7 @@ export interface Score {
 
 export interface PodiumEntry {
   rank: number
+  /** The player's public alias (`PublicPlayer.id`), never the private id. */
   playerId: string
   pseudo: string
   score: number
@@ -49,7 +84,8 @@ export interface GameState {
   sessionId: string
   joinCode: string
   status: GameStatus
-  players: Map<string, PlayerState>
+  /** Keyed by private id. */
+  players: Map<string, RoomPlayer>
   currentQuestionIdx: number
   totalQuestions: number
   /** Unix ms at which the current question's timer expires. Absent outside the question phase. */

@@ -1,4 +1,5 @@
-import type { PlayerState, QuestionPublic, Score, PodiumEntry, QuizInfo } from './types'
+import { toPublicPlayer } from './types'
+import type { PlayerState, PublicPlayer, QuestionPublic, Score, PodiumEntry, QuizInfo } from './types'
 
 export interface StateSnapshot {
   phase: 'lobby' | 'question' | 'revealed' | 'finished'
@@ -16,7 +17,7 @@ export interface StateSnapshot {
 }
 
 export type GameEvent =
-  | { type: 'player_joined';    player: PlayerState }
+  | { type: 'player_joined';    player: PublicPlayer }
   | { type: 'player_rejoined';  playerId: string }
   | { type: 'player_left';      playerId: string }
   | { type: 'game_started' }
@@ -34,7 +35,7 @@ export type GameEvent =
 
 /** Type-safe event builder helpers */
 export const GameEvents = {
-  playerJoined: (player: PlayerState): GameEvent => ({ type: 'player_joined', player }),
+  playerJoined: (player: PlayerState | PublicPlayer): GameEvent => ({ type: 'player_joined', player: toPublicPlayer(player) }),
   playerRejoined: (playerId: string): GameEvent => ({ type: 'player_rejoined', playerId }),
   playerLeft: (playerId: string): GameEvent => ({ type: 'player_left', playerId }),
   gameStarted: (): GameEvent => ({ type: 'game_started' }),

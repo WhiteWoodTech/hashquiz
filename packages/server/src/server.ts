@@ -1,6 +1,6 @@
 import { parseQuizFile, validateQuiz } from '@hashquiz/parser'
 import type { Quiz } from '@hashquiz/parser'
-import { GameEngine, quizFormat } from '@hashquiz/core'
+import { GameEngine, quizFormat, toPublicPlayer } from '@hashquiz/core'
 import type { PlayerState, QuizInfo } from '@hashquiz/core'
 import { LocalTransport } from '@hashquiz/backend-local'
 import {
@@ -20,6 +20,9 @@ import { resolve } from 'node:path'
 import type { Server, ServerWebSocket } from 'bun'
 import { collectDecks } from './web-assets'
 import type { Telemetry } from './telemetry'
+
+/** Largest WebSocket message accepted, in bytes (Bun's default is 16 MiB). */
+const MAX_WS_PAYLOAD = 64 * 1024
 
 /**
  * Address players use to reach this machine (QR code URL): `HASHQUIZ_PUBLIC_HOST` when set (a Docker
@@ -292,6 +295,8 @@ export class HashQuizServer {
         })
       },
       websocket: {
+        // Room messages are small JSON commands; anything bigger closes the socket (1009) before parsing.
+        maxPayloadLength: MAX_WS_PAYLOAD,
         open(ws) {
           const data = ws.data
           if (isSolo(data)) {
@@ -363,7 +368,7 @@ export class HashQuizServer {
               } else {
                 ws.send(JSON.stringify({
                   type: 'joined',
-                  player,
+                  player: toPublicPlayer(self.engine.state.players.get(playerId) ?? player),
                   quizMeta: self.quizMeta,
                   playerCount: self.engine.state.players.size,
                 }))

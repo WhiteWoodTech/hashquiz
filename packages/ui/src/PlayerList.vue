@@ -11,8 +11,8 @@
 </template>
 
 <script setup lang="ts">
-import type { PlayerState } from '@hashquiz/core'
-withDefaults(defineProps<{ players: PlayerState[]; align?: 'start' | 'end' }>(), { align: 'start' })
+import type { PublicPlayer } from '@hashquiz/core'
+withDefaults(defineProps<{ players: PublicPlayer[]; align?: 'start' | 'end' }>(), { align: 'start' })
 function initial(pseudo: string): string {
   return (pseudo[0] ?? '?').toUpperCase()
 }

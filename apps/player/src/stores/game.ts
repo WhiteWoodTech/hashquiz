@@ -177,10 +177,11 @@ export const useGameStore = defineStore('game', () => {
     while (existing.includes(final)) { final = `${pseudo}-${n++}` }
     pseudoCached = final
 
+    // Presence is visible to everyone on the channel: never publish the email there.
     const me: PlayerState = {
       id: playerId.value,
       pseudo: final,
-      email,
+      email: '',
       score: totalScore.value,
       joinedAt: Date.now(),
     }

@@ -1,7 +1,7 @@
 import { config } from '../config'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { PlayerState, QuestionPublic, Score, PodiumEntry, QuizInfo } from '@hashquiz/core'
+import type { PublicPlayer, QuestionPublic, Score, PodiumEntry, QuizInfo } from '@hashquiz/core'
 import type { GameEvent, IRealtimeTransport } from '@hashquiz/core'
 import { SupabaseHostSession } from '../session/supabase-session'
 import { SupabaseTransport } from '@hashquiz/backend-supabase'
@@ -36,7 +36,7 @@ export const useGameStore = defineStore('game', () => {
   const joinCode     = ref('')
   const playerUrl    = ref('')
   const totalQs      = ref(0)
-  const players      = ref<PlayerState[]>([])
+  const players      = ref<PublicPlayer[]>([])
   const question     = ref<QuestionPublic | null>(null)
   const questionIdx  = ref(0)
   const answerCount  = ref(0)           // total submissions this round

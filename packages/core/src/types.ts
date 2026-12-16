@@ -8,6 +8,15 @@ export interface PlayerState {
   disconnectedAt?: number
 }
 
+/**
+ * What the rest of the room may see about a player. The email stays on the host side:
+ * it is never broadcast to other players.
+ */
+export type PublicPlayer = Pick<PlayerState, 'id' | 'pseudo' | 'score' | 'joinedAt'>
+
+export const toPublicPlayer = (p: PlayerState | PublicPlayer): PublicPlayer =>
+  ({ id: p.id, pseudo: p.pseudo, score: p.score, joinedAt: p.joinedAt })
+
 export interface Score {
   playerId: string
   pseudo: string

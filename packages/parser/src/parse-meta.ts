@@ -1,4 +1,4 @@
-import matter from 'gray-matter'
+import { parseFrontMatter } from './front-matter'
 import type { QuizMeta } from './types'
 
 function parseMaxTime(raw: unknown): number | undefined {
@@ -37,7 +37,7 @@ export function parseMeta(rawBlock: string): QuizMeta {
   } else {
     wrapped = `---\n${rawBlock}\n---`
   }
-  const { data } = matter(wrapped)
+  const { data } = parseFrontMatter(wrapped)
 
   return {
     title: typeof data['title'] === 'string' ? data['title'] : '',

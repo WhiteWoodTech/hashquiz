@@ -1,4 +1,4 @@
-import matter from 'gray-matter'
+import { parseFrontMatter } from './front-matter'
 import type { Question, Choice } from './types'
 
 const CHOICE_IDS = ['a', 'b', 'c', 'd']
@@ -27,7 +27,7 @@ export function parseQuestion(rawBlock: string): Question {
 
   if (rawBlock.startsWith('---')) {
     // gray-matter handles the frontmatter + rest
-    const result = matter(rawBlock)
+    const result = parseFrontMatter(rawBlock)
     frontmatterData = result.data as Record<string, unknown>
     body = result.content.trim()
   }

@@ -36,17 +36,20 @@ const { useGameStore } = await import('../src/stores/game')
 const quizMeta = { title: 'T', tags: [], totalQuestions: 1, difficultyDistribution: { easy: 100, medium: 0, hard: 0 } }
 const question = { idx: 0, type: 'single', timer: 20, difficulty: 'easy', text: 'Q?', choices: [{ id: 'a', text: 'A' }], oneShoot: true, tags: [] }
 
+/** The public alias the server gives this player; the room never sees `game.playerId`. */
+const ALIAS = 'a1b2c3d4e5f6'
+
 function playOneGame() {
   const game = useGameStore()
   game.connect('ROOM42', 'Alice', '')
   const ws = FakeWS.last!
   ws.onopen?.()
-  ws.emit({ type: 'joined', player: { id: game.playerId }, quizMeta, playerCount: 3 })
+  ws.emit({ type: 'joined', player: { id: ALIAS }, quizMeta, playerCount: 3 })
   ws.emit({ type: 'question_started', question, idx: 0, deadlineMs: Date.now() + 20_000 })
   game.submitAnswer(['a'], 1000)
   ws.emit({ type: 'answer_revealed', correct: ['a'], explanation: 'x',
-    scores: [{ playerId: game.playerId, pseudo: 'Alice', score: 900, delta: 900 }], choiceCounts: { a: 1 } })
-  ws.emit({ type: 'game_ended', podium: [{ rank: 1, playerId: game.playerId, pseudo: 'Alice', score: 900 }] })
+    scores: [{ playerId: ALIAS, pseudo: 'Alice', score: 900, delta: 900 }, { playerId: 'ffffffffffff', pseudo: 'Bob', score: 0, delta: 0 }], choiceCounts: { a: 1 } })
+  ws.emit({ type: 'game_ended', podium: [{ rank: 1, playerId: ALIAS, pseudo: 'Alice', score: 900 }] })
   return { game, ws }
 }
 
@@ -82,5 +85,40 @@ describe('player store — game_reset (Rejouer)', () => {
     const raw = store.get('hashquiz:player-session')
     expect(raw).toBeDefined()
     expect(JSON.parse(raw!)).toMatchObject({ code: 'ROOM42', playerId: game.playerId, pseudo: 'Alice' })
+  })
+})
+
+describe('player store — identity', () => {
+  beforeEach(() => { setActivePinia(createPinia()); store.clear() })
+
+  test('the private id is 32 random hex characters, sent only in the socket URL', () => {
+    const game = useGameStore()
+    expect(game.playerId).toMatch(/^[0-9a-f]{32}$/)
+    expect(useGameStore().playerId).toBe(game.playerId)
+    game.connect('ROOM42', 'Alice', '')
+    expect(FakeWS.last!.url).toContain(`id=${game.playerId}`)
+  })
+
+  test('the player finds themselves in scores and on the podium by the alias the server gave', () => {
+    const { game } = playOneGame()
+    expect(game.selfId).toBe(ALIAS)
+    expect(game.totalScore).toBe(900)
+    expect(game.rank).toBe(1)
+  })
+
+  test('a rejoin snapshot gives the alias', () => {
+    const game = useGameStore()
+    game.connect('ROOM42', 'Alice', '')
+    FakeWS.last!.emit({ type: 'state_snapshot', playerId: game.playerId,
+      snapshot: { phase: 'lobby', quizMeta, totalScore: 0, playerCount: 2, selfId: ALIAS } })
+    expect(game.selfId).toBe(ALIAS)
+  })
+
+  test('a session saved with an old weak id is dropped, not replayed', () => {
+    store.set('hashquiz:player-session', JSON.stringify({ playerId: 'k3j9x0q1zrmivx2ab3', code: 'ROOM42', pseudo: 'Alice', email: '' }))
+    const game = useGameStore()
+    game.connect('ROOM42', 'Alice', '')
+    expect(game.playerId).toMatch(/^[0-9a-f]{32}$/)
+    expect(FakeWS.last!.url).not.toContain('k3j9x0q1zrmivx2ab3')
   })
 })

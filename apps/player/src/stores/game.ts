@@ -4,7 +4,7 @@ import { ref, computed } from 'vue'
 import type { QuestionPublic, Score, PodiumEntry, QuizInfo, StateSnapshot } from '@hashquiz/core'
 import type { GameEvent } from '@hashquiz/core'
 import { SupabaseTransport } from '@hashquiz/backend-supabase'
-import { GameEvents, rankOf } from '@hashquiz/core'
+import { GameEvents, isPlayerId, newPlayerId, rankOf } from '@hashquiz/core'
 import type { IRealtimeTransport, PlayerState } from '@hashquiz/core'
 
 export type PlayerPhase = 'join' | 'lobby' | 'question' | 'podium'
@@ -35,7 +35,8 @@ function loadSession(code: string): PersistedSession | null {
     const raw = sessionStorage.getItem(SESSION_KEY)
     if (!raw) return null
     const s = JSON.parse(raw) as PersistedSession
-    return s.code === code ? s : null
+    // A session saved by an older version holds a weak id the server now refuses: start afresh.
+    return s.code === code && isPlayerId(s.playerId) ? s : null
   } catch { return null }
 }
 
@@ -58,13 +59,12 @@ function clearDraft(): void {
   try { sessionStorage.removeItem(SESSION_KEY + ':draft') } catch { /* ignore */ }
 }
 
-function newPlayerId(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36)
-}
-
 export const useGameStore = defineStore('game', () => {
   const phase        = ref<PlayerPhase>('join')
+  /** Private id: proves to the server that this browser is this player. Never shown to the room. */
   const playerId     = ref(newPlayerId())
+  /** Public alias the room knows this player by, in scores and on the podium. Set by the server. */
+  const selfId       = ref<string | null>(null)
   const playerCount  = ref(0)
   const question     = ref<QuestionPublic | null>(null)
   const questionIdx  = ref(0)
@@ -127,8 +127,9 @@ export const useGameStore = defineStore('game', () => {
       }
     } else if (mode === 'supabase' && transport && channelName) {
       // Re-track presence + request a fresh snapshot from the host.
+      // Presence is visible to everyone on the channel: never publish the email there.
       const me: PlayerState = {
-        id: playerId.value, pseudo: pseudoCached, email: emailCached,
+        id: playerId.value, pseudo: pseudoCached, email: '',
         score: totalScore.value, joinedAt: Date.now(),
       }
       void transport.presence.track(channelName, me)
@@ -269,6 +270,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function applySnapshot(snap: StateSnapshot) {
+    if (snap.selfId) selfId.value = snap.selfId
     quizMeta.value = snap.quizMeta
     totalScore.value = snap.totalScore
     playerCount.value = snap.playerCount
@@ -292,9 +294,9 @@ export const useGameStore = defineStore('game', () => {
     if (snap.phase === 'revealed' && snap.reveal) {
       correctIds.value = snap.reveal.correct
       explanation.value = snap.reveal.explanation
-      const me = snap.reveal.scores.find(s => s.playerId === playerId.value)
+      const me = snap.reveal.scores.find(s => s.playerId === selfId.value)
       if (me) { lastDelta.value = me.delta; totalScore.value = me.score }
-      const r = rankOf(snap.reveal.scores, playerId.value)
+      const r = rankOf(snap.reveal.scores, selfId.value ?? '')
       rank.value = r?.rank ?? null
       playerTotal.value = r?.total ?? 0
       answered.value = true   // round is over for everyone
@@ -323,6 +325,7 @@ export const useGameStore = defineStore('game', () => {
   function handle(msg: ServerMsg) {
     if (msg.type === 'joined') {
       phase.value = 'lobby'
+      selfId.value = msg.player.id
       quizMeta.value = msg.quizMeta
       playerCount.value = msg.playerCount
       status.value = 'connected'
@@ -338,13 +341,13 @@ export const useGameStore = defineStore('game', () => {
     }
     switch (msg.type) {
       case 'player_joined':
-        if (msg.player.id !== playerId.value) playerCount.value++
+        if (msg.player.id !== selfId.value) playerCount.value++
         break
       case 'player_rejoined':
         // No count change — silent
         break
       case 'player_left':
-        if (msg.playerId !== playerId.value) {
+        if (msg.playerId !== selfId.value) {
           playerCount.value = Math.max(0, playerCount.value - 1)
         }
         break
@@ -362,12 +365,12 @@ export const useGameStore = defineStore('game', () => {
         clearDraft()
         break
       case 'answer_revealed': {
-        const me = msg.scores.find((s: Score) => s.playerId === playerId.value)
+        const me = msg.scores.find((s: Score) => s.playerId === selfId.value)
         if (me) {
           lastDelta.value  = me.delta
           totalScore.value = me.score
         }
-        const r = rankOf(msg.scores, playerId.value)
+        const r = rankOf(msg.scores, selfId.value ?? '')
         rank.value = r?.rank ?? null
         playerTotal.value = r?.total ?? 0
         correctIds.value = msg.correct
@@ -423,7 +426,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   return {
-    phase, playerId, playerCount, question, questionIdx,
+    phase, playerId, selfId, playerCount, question, questionIdx,
     answered, answerTimeMs, totalScore, lastDelta, rank, playerTotal, correctIds, explanation, podium, connectError,
     quizMeta, deadlineMs, status, canStillAnswer,
     connect, submitAnswer, submitAnswerSupabase,

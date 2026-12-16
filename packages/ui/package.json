@@ -9,12 +9,16 @@
   },
   "dependencies": {
     "@hashquiz/core": "workspace:*",
-    "vue": "^3.4.27",
-    "qrcode": "^1.5.4"
+    "dompurify": "3.5.1",
+    "marked": "18.0.11",
+    "qrcode": "^1.5.4",
+    "vue": "^3.4.27"
   },
   "devDependencies": {
+    "@types/jsdom": "21.1.7",
     "@types/qrcode": "^1.5.5",
     "@vitejs/plugin-vue": "^6.0.8",
+    "jsdom": "26.1.0",
     "typescript": "^5.4.5"
   }
 }

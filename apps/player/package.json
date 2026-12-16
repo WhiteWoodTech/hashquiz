@@ -8,13 +8,12 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@hashquiz/backend-local": "workspace:*",
+    "@hashquiz/backend-supabase": "workspace:*",
     "@hashquiz/core": "workspace:*",
     "@hashquiz/theme-default": "workspace:*",
     "@hashquiz/theme-original": "workspace:*",
-    "@hashquiz/backend-local": "workspace:*",
-    "@hashquiz/backend-supabase": "workspace:*",
     "@hashquiz/ui": "workspace:*",
-    "marked": "18.0.11",
     "pinia": "^4.0.3",
     "vue": "^3.4.27"
   },

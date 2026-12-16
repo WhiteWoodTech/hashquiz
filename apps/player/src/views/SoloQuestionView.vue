@@ -71,8 +71,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { marked } from 'marked'
-import { AnswerButton, FxCountdown, FxVerdict } from '@hashquiz/ui'
+import { AnswerButton, FxCountdown, FxVerdict, renderMarkdown } from '@hashquiz/ui'
 import { useSoloStore } from '../stores/solo'
 import { ordinal } from '../solo/format'
 import '../solo/solo.css'
@@ -81,9 +80,7 @@ const solo = useSoloStore()
 const q = computed(() => solo.question)
 const result = computed(() => solo.lastResult)
 const revealed = computed(() => solo.phase === 'revealed')
-const explanationHtml = computed(() =>
-  result.value?.explanation ? (marked.parse(result.value.explanation, { breaks: true, gfm: true, async: false }) as string) : '',
-)
+const explanationHtml = computed(() => renderMarkdown(result.value?.explanation))
 // Spec §4.2: only single + one-shoot answers on tap; every other case is made final with Valider.
 const needsValidate = computed(() => !(q.value?.type === 'single' && q.value.oneShoot))
 

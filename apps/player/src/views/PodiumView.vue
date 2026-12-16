@@ -6,7 +6,7 @@
       <p class="podium-view__score">{{ game.totalScore.toLocaleString() }} pts</p>
     </div>
     <div class="podium-view__fx">
-      <FxPodium :podium="game.podium" :highlight-id="game.playerId" />
+      <FxPodium :podium="game.podium" :highlight-id="game.selfId ?? undefined" />
     </div>
     <Podium :podium="game.podium" />
   </div>
@@ -20,7 +20,7 @@ import { FxPodium, Podium } from '@hashquiz/ui'
 const game = useGameStore()
 
 const myEntry = computed(() =>
-  game.podium.find(e => e.playerId === game.playerId)
+  game.podium.find(e => e.playerId === game.selfId)
 )
 const medal = computed(() => {
   const r = myEntry.value?.rank ?? 99

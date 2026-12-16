@@ -123,7 +123,8 @@ The WebSocket server at `ws://localhost:3030/ws` accepts three roles (any other 
 
 - `?role=host[&token=<hostToken>]` — host connection, sends `host_start | host_reveal | host_next | host_reset`.
   The first host claims the room; later host sockets need its `hostToken`
-- `?role=player&id=<id>&code=<code>` — player connection, sends `player_join | submit_answer`
+- `?role=player&id=<id>&code=<code>` — player connection, sends `player_join | submit_answer`; `id` is the private
+  player id (32 hex, `newPlayerId()`), never broadcast: room events use the player's public alias
 - `?role=solo&deck=<id>&key=<key>` — solo presence, no join code
 
 All messages are JSON. See [`TECHNICAL_GUIDE.md`](./TECHNICAL_GUIDE.md) for the full event reference.

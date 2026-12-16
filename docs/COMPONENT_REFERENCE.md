@@ -126,10 +126,10 @@ popping above the podium every 0.8–1.6 s (at most 250 live sparks). No firewor
 | Prop | Type | Required | Description |
 |------|------|----------|-------------|
 | `podium` | `PodiumEntry[]` | yes | Sorted ranking; only the first 3 are drawn |
-| `highlightId` | `string` | no | Player id highlighted in `--hq-accent`; if ranked below 3, their rank is shown |
+| `highlightId` | `string` | no | Public alias (`PodiumEntry.playerId`) of the player highlighted in `--hq-accent`; if ranked below 3, their rank is shown |
 
 ```vue
-<FxPodium :podium="game.podium" :highlight-id="game.playerId" />
+<FxPodium :podium="game.podium" :highlight-id="game.selfId ?? undefined" />
 ```
 
 ### FxFireworks

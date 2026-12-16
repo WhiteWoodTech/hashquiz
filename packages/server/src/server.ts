@@ -77,7 +77,34 @@ const SOLO_PARAM_MAX = 200
 
 type WsData =
   | { role: typeof SOLO_WS_ROLE; deckId: string; key: string; conn?: SoloConn }
-  | { role: string; playerId: string }
+  | { role: 'player' | 'host' | typeof HOST_REFUSED; playerId: string }
+
+/** A host socket without the room's host token: told so, then closed. It never joins the room. */
+const HOST_REFUSED = 'host_refused'
+/** Close code sent to a refused host socket. */
+const CLOSE_HOST_REFUSED = 4003
+
+const randomToken = (): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('')
+
+/**
+ * Browsers send `Origin` with every WebSocket handshake. HashQuiz pages and its WebSocket server run on the same
+ * machine (ports 3031/3032 and 3030), so the page's host name must be the one the socket was opened on: a page of
+ * another site, open in the host's or a player's browser, cannot reach the room. Clients without `Origin` (not a
+ * browser) are accepted.
+ */
+export function sameMachineOrigin(origin: string | null, wsUrl: URL): boolean {
+  if (origin === null) return true
+  try {
+    const page = new URL(origin).hostname
+    return page === wsUrl.hostname || (LOOPBACK.has(page) && LOOPBACK.has(wsUrl.hostname))
+  } catch {
+    return false
+  }
+}
+
+/** The host app always opens `ws://localhost:3030`, also when its page is `127.0.0.1:3031`. */
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const isSolo = (d: WsData): d is Extract<WsData, { deckId: string }> => d.role === SOLO_WS_ROLE
 
@@ -168,11 +195,9 @@ export function buildQuizInfo(quiz: Quiz): QuizInfo {
 
 /**
  * HashQuizServer manages one game session.
- * - Serves a minimal HTML host control page at /
- * - Serves a minimal HTML player join page at /play
- * - Exposes WebSocket at /ws for real-time game events
- *
- * In Phase 1, the HTML pages are minimal stubs. Full Vue apps are served in Phase 2.
+ * - Exposes WebSocket at /ws for real-time game events (`role=host`, `role=player`, `role=solo`)
+ * - Serves the local solo API at /solo/* when a decks folder is given
+ * - Any other path is an information page without room data: the apps are served on 3031 and 3032
  */
 export class HashQuizServer {
   private engine: GameEngine
@@ -183,6 +208,13 @@ export class HashQuizServer {
   private quizMeta: QuizInfo
   private graceMs: number
   private graceTimers: Map<string, ReturnType<typeof setTimeout>> = new Map()
+  /**
+   * Set by the first host screen that connects (trust on first use) and sent to it in `host_connected`.
+   * Later host sockets need it: another device of the network cannot take the host role.
+   */
+  private hostToken: string | null = null
+  /** The current socket of each player: a replaced socket's messages and close are ignored. */
+  private playerSockets: Map<string, ServerWebSocket<WsData>> = new Map()
   private server: Server<WsData> | null = null
   private solo: SoloService | null = null
   private telemetry: Telemetry | null
@@ -238,6 +270,7 @@ export class HashQuizServer {
     this.server = null
     for (const t of this.graceTimers.values()) clearTimeout(t)
     this.graceTimers.clear()
+    this.playerSockets.clear()
     this.solo?.store.close()
     this.solo = null
   }
@@ -253,6 +286,9 @@ export class HashQuizServer {
         // WebSocket upgrade
         if (req.headers.get('upgrade') === 'websocket') {
           const role = url.searchParams.get('role') ?? 'player'
+          if (!sameMachineOrigin(req.headers.get('origin'), url)) {
+            return new Response('Origin not allowed', { status: 403 })
+          }
           if (role === SOLO_WS_ROLE) {
             // Solo sockets need no join code: they only see one deck's presence and new runs.
             if (!self.solo) return new Response('Solo is not enabled', { status: 404 })
@@ -264,12 +300,18 @@ export class HashQuizServer {
             if (server.upgrade(req, { data })) return undefined
             return new Response('WebSocket upgrade failed', { status: 400 })
           }
+          if (role !== 'player' && role !== 'host') return new Response('Unknown role', { status: 400 })
           const playerId = url.searchParams.get('id') ?? crypto.randomUUID()
           // Players must provide the correct join code
           if (role === 'player' && url.searchParams.get('code') !== self.joinCode) {
             return new Response('Invalid join code', { status: 403 })
           }
-          const upgraded = server.upgrade(req, { data: { role, playerId } })
+          let granted: 'player' | 'host' | typeof HOST_REFUSED = role
+          if (role === 'host') {
+            if (self.hostToken === null) self.hostToken = randomToken()
+            else if (url.searchParams.get('token') !== self.hostToken) granted = HOST_REFUSED
+          }
+          const upgraded = server.upgrade(req, { data: { role: granted, playerId } })
           if (upgraded) return undefined
           return new Response('WebSocket upgrade failed', { status: 400 })
         }
@@ -282,15 +324,8 @@ export class HashQuizServer {
           }
         }
 
-        // Player join page
-        if (url.pathname === '/play' || url.pathname === '/play/') {
-          return new Response(self._playerHTML(), {
-            headers: { 'Content-Type': 'text/html' },
-          })
-        }
-
-        // Host control page (default)
-        return new Response(self._hostHTML(), {
+        // No room data here: the join code is only given to the host screen, over its socket.
+        return new Response(self._infoHTML(), {
           headers: { 'Content-Type': 'text/html' },
         })
       },
@@ -308,20 +343,27 @@ export class HashQuizServer {
             return
           }
           const { role, playerId } = data
+          if (role === HOST_REFUSED) {
+            ws.send(JSON.stringify({ type: HOST_REFUSED }))
+            ws.close(CLOSE_HOST_REFUSED, 'Another host screen controls this room')
+            return
+          }
           ws.subscribe(`game:${self.joinCode}`)
           if (role === 'host') {
             const localIP = getLocalIP()
             ws.send(JSON.stringify({
               type: 'host_connected',
               joinCode: self.joinCode,
+              hostToken: self.hostToken,
               totalQuestions: self.quizMeta.totalQuestions,
               // Port 3032 = dedicated player Vite dev server (apps/player) — see Phase 2 plan
               playerUrl: `http://${localIP}:3032?code=${self.joinCode}`,
               quizMeta: self.quizMeta,
             }))
           } else if (role === 'player') {
-            // A new socket replaces any pending disconnect for this playerId.
+            // A new socket replaces any pending disconnect for this playerId, and the previous socket.
             self._cancelGraceTimer(playerId)
+            self.playerSockets.set(playerId, ws)
           }
         },
         message(ws, raw) {
@@ -330,6 +372,8 @@ export class HashQuizServer {
             if (data.conn) self.solo?.hub.message(data.conn, String(raw))
             return
           }
+          if (data.role === HOST_REFUSED) return
+          if (data.role === 'player' && self.playerSockets.get(data.playerId) !== ws) return
           try {
             const msg = JSON.parse(String(raw)) as {
               type: string
@@ -420,7 +464,10 @@ export class HashQuizServer {
             return
           }
           const { role, playerId } = data
-          if (role === 'host') return
+          if (role !== 'player') return
+          // A replaced socket closing must not mark the player as gone: their new socket is live.
+          if (self.playerSockets.get(playerId) !== ws) return
+          self.playerSockets.delete(playerId)
           if (!self.engine.state.players.has(playerId)) return
           self.engine.markPlayerDisconnected(playerId)
           if (self.graceMs === 0) {
@@ -445,13 +492,12 @@ export class HashQuizServer {
     this.transport.attachServer(server)
 
     const localIP = getLocalIP()
-    const playerURL = `http://${localIP}:${this.port}/play`
 
     console.log(`
   HashQuiz Dev Server
   ─────────────────────────────────────────
-  Host:    http://localhost:${this.port}
-  Players: ${playerURL}
+  Host:    http://localhost:3031/host/ (the first screen to open it controls the room)
+  Players: http://${localIP}:3032/
   Join code: ${this.joinCode}
   ─────────────────────────────────────────
   Share the URL or join code with players.
@@ -469,286 +515,13 @@ export class HashQuizServer {
     }
   }
 
-  private _hostHTML(): string {
+  /** Port 3030 only carries the WebSocket and `/solo/*`: the apps are on 3031 (host) and 3032 (players). */
+  private _infoHTML(): string {
     return `<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>HashQuiz Host — ${this.joinCode}</title>
-  <style>
-    body { font-family: system-ui; background: #0a0a0f; color: #fff; padding: 2rem; }
-    button { background: #7c3aed; color: #fff; border: none; padding: 0.75rem 1.5rem;
-             border-radius: 8px; cursor: pointer; font-size: 1rem; margin: 0.5rem; }
-    button:hover { background: #6d28d9; }
-    button:disabled { background: #333; cursor: not-allowed; opacity: 0.5; }
-    #status { background: #111118; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
-    #question-box { background: #111118; border-radius: 8px; padding: 1rem; margin: 1rem 0; display: none; }
-    #question-box h2 { margin: 0 0 0.5rem; font-size: 1.2rem; color: #7c3aed; }
-    #question-box p { margin: 0.25rem 0; }
-    #log { background: #0d0d14; border-radius: 8px; padding: 1rem; font-family: monospace;
-           font-size: 0.85rem; height: 200px; overflow-y: auto; margin-top: 1rem; }
-    #ws-status { font-size: 0.85rem; color: #888; margin-bottom: 0.5rem; }
-  </style>
-</head>
+<head><meta charset="UTF-8"><title>HashQuiz server</title></head>
 <body>
-  <h1>HashQuiz Host Control</h1>
-  <p id="ws-status">Connecting...</p>
-  <div id="status">
-    <p>Join code: <strong>${this.joinCode}</strong></p>
-    <p>Players: <span id="playerCount">0</span> &nbsp;|&nbsp; State: <span id="game-state">lobby</span></p>
-  </div>
-  <div id="question-box">
-    <h2>Question <span id="q-idx">1</span> / <span id="q-total">${this.engine.state.totalQuestions}</span> &nbsp;⏱ <span id="q-timer" style="color:#7c3aed">—</span>s</h2>
-    <p id="q-text"></p>
-    <p>Answers received: <span id="answer-count">0</span></p>
-  </div>
-  <div>
-    <button id="btn-start" onclick="send('host_start')">▶ Start Game</button>
-    <button id="btn-reveal" onclick="send('host_reveal')" disabled>🔍 Reveal Answer</button>
-    <button id="btn-next" onclick="send('host_next')" disabled>⏭ Next Question</button>
-    <button id="btn-reset" onclick="send('host_reset')" disabled>🔁 Rejouer</button>
-  </div>
-  <div id="log"></div>
-  <script>
-    const ws = new WebSocket('ws://localhost:${this.port}/ws?role=host')
-    let playerCount = 0, answerCount = 0, hostTimerInterval
-
-    function send(type) {
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type }))
-    }
-    function log(msg) {
-      const el = document.getElementById('log')
-      const div = document.createElement('div')
-      div.textContent = new Date().toISOString().slice(11,19) + ' ' + JSON.stringify(msg)
-      el.appendChild(div)
-      el.scrollTop = el.scrollHeight
-    }
-    function setButtons(state) {
-      document.getElementById('btn-start').disabled = state !== 'lobby'
-      document.getElementById('btn-reveal').disabled = state !== 'question'
-      document.getElementById('btn-next').disabled = state !== 'revealed'
-      document.getElementById('btn-reset').disabled = state !== 'finished'
-    }
-
-    ws.onopen = () => {
-      document.getElementById('ws-status').textContent = 'Connected'
-      document.getElementById('ws-status').style.color = '#22c55e'
-    }
-    ws.onerror = () => {
-      document.getElementById('ws-status').textContent = 'Connection error'
-      document.getElementById('ws-status').style.color = '#ef4444'
-    }
-    ws.onmessage = (e) => {
-      const data = JSON.parse(e.data)
-      if (data.type === 'player_joined') { playerCount++; document.getElementById('playerCount').textContent = playerCount }
-      if (data.type === 'player_left') { playerCount = Math.max(0, playerCount - 1); document.getElementById('playerCount').textContent = playerCount }
-      if (data.type === 'question_started') {
-        answerCount = 0
-        document.getElementById('game-state').textContent = 'question ' + (data.idx + 1)
-        document.getElementById('q-idx').textContent = data.idx + 1
-        const qText = data.question.text.replace(/^#+ /, '')
-        document.getElementById('q-text').textContent = qText
-        document.getElementById('answer-count').textContent = '0'
-        document.getElementById('question-box').style.display = 'block'
-        setButtons('question')
-        // Host timer countdown — mirrors player timer
-        clearInterval(hostTimerInterval)
-        let remaining = data.question.timer
-        document.getElementById('q-timer').textContent = remaining
-        hostTimerInterval = setInterval(() => {
-          remaining = Math.max(0, remaining - 1)
-          document.getElementById('q-timer').textContent = remaining
-          if (remaining === 0) clearInterval(hostTimerInterval)
-        }, 1000)
-      }
-      if (data.type === 'answer_submitted') {
-        answerCount++
-        document.getElementById('answer-count').textContent = answerCount
-      }
-      if (data.type === 'answer_revealed') {
-        clearInterval(hostTimerInterval)
-        document.getElementById('q-timer').textContent = '—'
-        document.getElementById('game-state').textContent = 'revealed'
-        setButtons('revealed')
-      }
-      if (data.type === 'game_ended') {
-        document.getElementById('game-state').textContent = 'finished'
-        document.getElementById('question-box').style.display = 'none'
-        setButtons('finished')
-      }
-      if (data.type === 'game_reset') {
-        clearInterval(hostTimerInterval)
-        document.getElementById('game-state').textContent = 'lobby'
-        document.getElementById('question-box').style.display = 'none'
-        setButtons('lobby')
-      }
-      log(data)
-    }
-  </script>
-</body>
-</html>`
-  }
-
-  private _playerHTML(): string {
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HashQuiz Player</title>
-  <style>
-    body { font-family: system-ui; background: #0a0a0f; color: #fff; padding: 1rem;
-           max-width: 480px; margin: 0 auto; }
-    input { width: 100%; padding: 0.75rem; background: #111118; border: 1px solid #333;
-            border-radius: 8px; color: #fff; font-size: 1rem; box-sizing: border-box;
-            margin: 0.5rem 0; }
-    button { width: 100%; background: #7c3aed; color: #fff; border: none; padding: 0.75rem;
-             border-radius: 8px; cursor: pointer; font-size: 1rem; margin: 0.5rem 0; }
-    .answer-btn { background: #1e1b4b; transition: background 0.2s; }
-    .answer-btn:hover { background: #312e81; }
-    #screen { display: none; }
-    #join-screen { display: block; }
-  </style>
-</head>
-<body>
-  <div id="join-screen">
-    <h1>Join HashQuiz</h1>
-    <input id="code" placeholder="Join code (e.g. ABC123)" style="text-transform:uppercase;letter-spacing:0.15em" />
-    <input id="pseudo" placeholder="Your name" />
-    <input id="email" type="email" placeholder="Email (optional)" />
-    <button onclick="join()">Join Game</button>
-    <p id="join-error" style="color:#ef4444;display:none"></p>
-  </div>
-  <div id="screen">
-    <p id="score-bar" style="display:none;text-align:right;font-size:0.9rem;color:#888;margin:0 0 0.5rem">Score: <strong id="total-score">0</strong> pts</p>
-    <div id="lobby" style="display:none">
-      <h2>Waiting for host to start...</h2>
-      <p>Players: <span id="playerCount">0</span></p>
-    </div>
-    <div id="question-screen" style="display:none">
-      <p id="timer" style="font-size:2rem;text-align:center;margin:0">20</p>
-      <p id="answer-time" style="font-size:0.85rem;text-align:center;color:#888;min-height:1.2em;margin:0.1rem 0 0.5rem"></p>
-      <h2 id="question-text"></h2>
-      <div id="choices"></div>
-    </div>
-    <div id="feedback" style="display:none;text-align:center">
-      <p id="feedback-text" style="font-size:3rem"></p>
-      <p id="points-text"></p>
-    </div>
-    <div id="podium" style="display:none">
-      <h1>Game Over!</h1>
-      <div id="podium-list"></div>
-    </div>
-  </div>
-  <script>
-    let ws, playerId = Math.random().toString(36).slice(2) + Date.now().toString(36), timerInterval, playerCount = 0, totalScore = null
-
-    function show(id) {
-      ['lobby','question-screen','feedback','podium'].forEach(s => {
-        document.getElementById(s).style.display = s === id ? 'block' : 'none'
-      })
-    }
-
-    function join() {
-      const code = document.getElementById('code').value.trim().toUpperCase()
-      const pseudo = document.getElementById('pseudo').value.trim()
-      const email = document.getElementById('email').value.trim()
-      const errEl = document.getElementById('join-error')
-      if (!code) { errEl.textContent = 'Enter the join code'; errEl.style.display = 'block'; return }
-      if (!pseudo) { errEl.textContent = 'Enter your name'; errEl.style.display = 'block'; return }
-      errEl.style.display = 'none'
-      ws = new WebSocket('ws://' + location.host + '/ws?role=player&id=' + playerId + '&code=' + encodeURIComponent(code))
-      ws.onerror = () => {
-        errEl.textContent = 'Connection failed — check the join code'
-        errEl.style.display = 'block'
-      }
-      ws.onopen = () => {
-        ws.send(JSON.stringify({ type: 'player_join', pseudo, email }))
-      }
-      ws.onmessage = (e) => {
-        const data = JSON.parse(e.data)
-        if (data.type === 'joined') {
-          document.getElementById('join-screen').style.display = 'none'
-          document.getElementById('screen').style.display = 'block'
-          show('lobby')
-        }
-        if (data.type === 'player_joined') {
-          playerCount++
-          document.getElementById('playerCount').textContent = playerCount
-        }
-        if (data.type === 'question_started') {
-          show('question-screen')
-          document.getElementById('question-text').textContent = data.question.text.replace(/^#+ /, '')
-          const container = document.getElementById('choices')
-          container.innerHTML = ''
-          let answered = false
-          data.question.choices.forEach(c => {
-            const btn = document.createElement('button')
-            btn.className = 'answer-btn'
-            btn.textContent = c.id.toUpperCase() + '. ' + c.text
-            btn.dataset.id = c.id
-            btn.onclick = () => {
-              if (answered) return
-              answered = true
-              const timerEl = document.getElementById('timer')
-              const rem = parseInt(timerEl.textContent.replace(/[^0-9]/g, ''))
-              const elapsed = (data.question.timer - rem) * 1000
-              ws.send(JSON.stringify({ type: 'submit_answer', choiceIds: [c.id], answerTimeMs: elapsed }))
-              document.querySelectorAll('.answer-btn').forEach(b => b.disabled = true)
-              // Show time taken, then countdown in parens
-              const taken = Math.round(elapsed / 1000)
-              timerEl.dataset.answered = '1'
-              timerEl.dataset.taken = taken
-              timerEl.dataset.total = data.question.timer
-              document.getElementById('answer-time').textContent = 'Répondu en ' + taken + 's / ' + data.question.timer + 's'
-            }
-            container.appendChild(btn)
-          })
-          let remaining = data.question.timer
-          const timerEl = document.getElementById('timer')
-          timerEl.textContent = remaining
-          timerEl.dataset.answered = ''
-          document.getElementById('answer-time').textContent = ''
-          clearInterval(timerInterval)
-          timerInterval = setInterval(() => {
-            remaining = Math.max(0, remaining - 1)
-            timerEl.textContent = remaining
-            if (remaining === 0) clearInterval(timerInterval)
-          }, 1000)
-        }
-        if (data.type === 'answer_revealed') {
-          clearInterval(timerInterval)
-          show('feedback')
-          const myScore = data.scores.find(s => s.playerId === playerId)
-          if (myScore) {
-            totalScore = myScore.score
-            document.getElementById('total-score').textContent = totalScore
-            document.getElementById('score-bar').style.display = 'block'
-          }
-          document.getElementById('feedback-text').textContent = myScore?.delta > 0 ? '✓' : '✗'
-          document.getElementById('points-text').textContent =
-            myScore ? '+' + myScore.delta + ' pts (total\u00a0: ' + myScore.score + ')' : ''
-        }
-        if (data.type === 'game_ended') {
-          clearInterval(timerInterval)
-          show('podium')
-          const list = document.getElementById('podium-list')
-          list.innerHTML = ''
-          data.podium.forEach(p => {
-            const el = document.createElement('p')
-            el.textContent = '#' + p.rank + ' ' + p.pseudo + ' \u2014 ' + p.score + ' pts'
-            list.appendChild(el)
-          })
-        }
-        if (data.type === 'game_reset') {
-          clearInterval(timerInterval)
-          totalScore = 0
-          document.getElementById('total-score').textContent = '0'
-          show('lobby')
-        }
-      }
-    }
-  </script>
+  <p>HashQuiz WebSocket server. Host screen: <a href="http://localhost:3031/host/">http://localhost:3031/host/</a></p>
 </body>
 </html>`
   }

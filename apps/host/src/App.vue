@@ -8,7 +8,11 @@
     <RevealView   v-else-if="game.phase === 'revealed'" />
     <PodiumView   v-else-if="game.phase === 'finished'" />
     <div v-else class="connecting">
-      <p>Connecting to server…</p>
+      <p v-if="game.hostRefused">
+        Another host screen already controls this game. Open the host screen in that browser, or restart
+        <code>hashquiz dev</code> to take over here.
+      </p>
+      <p v-else>Connecting to server…</p>
     </div>
   </div>
 </template>
@@ -32,4 +36,5 @@ onBeforeUnmount(() => game.disposeSession?.())
 <style>
 .app { position: relative; z-index: 1; height: 100vh; height: 100dvh; overflow: hidden; padding: 0; }
 .connecting { display: flex; align-items: center; justify-content: center; height: 100vh; height: 100dvh; color: var(--hq-text-muted); }
+.connecting p { max-width: 44ch; text-align: center; }
 </style>

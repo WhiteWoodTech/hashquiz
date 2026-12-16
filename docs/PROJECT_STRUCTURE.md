@@ -89,7 +89,8 @@ hashquiz/
 │   │   │   ├── index.ts             # parseQuizFile, validateQuiz
 │   │   │   ├── types.ts             # Quiz, Question, Choice, ValidationResult
 │   │   │   ├── split.ts             # Split markdown blocks on ---
-│   │   │   └── parse-meta.ts        # Parse YAML frontmatter
+│   │   │   ├── parse-meta.ts        # Parse YAML frontmatter
+│   │   │   └── front-matter.ts      # gray-matter wrapper: YAML/JSON only, `---js` refused
 │   │   └── tests/
 │   │       └── parser.test.ts       # 13 tests
 │   ├── core/                        # @hashquiz/core
@@ -97,7 +98,7 @@ hashquiz/
 │   │   ├── tsconfig.json
 │   │   ├── src/
 │   │   │   ├── index.ts             # Barrel export
-│   │   │   ├── types.ts             # PlayerState, Score, PodiumEntry, QuestionPublic
+│   │   │   ├── types.ts             # PlayerState, PublicPlayer, Score, PodiumEntry, QuestionPublic
 │   │   │   ├── events.ts            # GameEvent discriminated union + GameEvents builder
 │   │   │   ├── transport.ts         # IRealtimeTransport interface
 │   │   │   ├── solo-backend.ts      # SoloBackend ports (SoloApiPort, SoloLivePort, Outcome, EMAIL_RE)

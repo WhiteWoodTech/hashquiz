@@ -232,7 +232,7 @@ first deck by id. The folder is passed to the Vite children as `HASHQUIZ_DECKS_D
 | Event type | Recipients | Key fields |
 |-----------|-----------|------------|
 | `host_connected` | Host only | `joinCode`, `totalQuestions`, `playerUrl` |
-| `player_joined` | All | `player: PlayerState` |
+| `player_joined` | All | `player: PublicPlayer` (`id`, `pseudo`, `score`, `joinedAt`: never the email) |
 | `player_left` | All | `playerId` |
 | `question_started` | All | `question: QuestionPublic`, `idx` |
 | `answer_submitted` | All | `playerId`, `answerTimeMs` |
@@ -245,6 +245,13 @@ first deck by id. The folder is passed to the Vite children as `HASHQUIZ_DECKS_D
 - Host commands (`host_start`, `host_reveal`, `host_next`, `host_reset`) are rejected if the sender's `role !== 'host'`
 - Players are rejected at WS upgrade time if their `?code=` does not match the active join code
 - `GameEngine` guards against out-of-order commands with status checks (`lobby`, `active`, `finished`)
+- Player emails stay on the server: room events carry `toPublicPlayer()`, and Supabase presence never holds the email
+- `GameEngine.addPlayer` caps the pseudo at 24 characters and keeps only a valid email (≤ 254);
+  `submitAnswer` keeps only the current question's choice ids, once each
+- WebSocket messages over 64 KiB close the socket (`maxPayloadLength`)
+- Deck front matter is YAML or JSON only: `---js` / `---javascript` is refused (gray-matter would `eval` it)
+- Explanations are rendered with `renderMarkdown()` from `@hashquiz/ui` (`marked` + DOMPurify) before `v-html`
+- The static server of `hashquiz dev` refuses paths outside its folder (`resolveStaticPath`)
 
 ---
 

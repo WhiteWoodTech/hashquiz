@@ -30,12 +30,12 @@ Code style, naming, and git conventions for the HashQuiz project.
 ```typescript
 // Discriminated unions for events
 type GameEvent =
-  | { type: 'player_joined'; player: PlayerState }
+  | { type: 'player_joined'; player: PublicPlayer }
   | { type: 'question_started'; question: QuestionPublic; idx: number }
 
 // Builder pattern for events
 const GameEvents = {
-  playerJoined: (player: PlayerState): GameEvent => ({ type: 'player_joined', player }),
+  playerJoined: (player: PlayerState): GameEvent => ({ type: 'player_joined', player: toPublicPlayer(player) }),
 }
 
 // Pinia stores — composition API style

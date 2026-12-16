@@ -60,9 +60,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { marked } from 'marked'
 import { useGameStore } from '../stores/game'
-import { FxReveal } from '@hashquiz/ui'
+import { FxReveal, renderMarkdown } from '@hashquiz/ui'
 
 const game = useGameStore()
 const fx = ref<InstanceType<typeof FxReveal> | null>(null)
@@ -73,15 +72,11 @@ function next(): void {
   game.send('host_next')
 }
 
-marked.setOptions({ breaks: true, gfm: true })
-
 const correctChoices = computed(() =>
   game.question?.choices.filter(c => game.correctIds.includes(c.id)) ?? []
 )
 
-const renderedExplanation = computed(() =>
-  game.explanation ? marked.parse(game.explanation) as string : ''
-)
+const renderedExplanation = computed(() => renderMarkdown(game.explanation))
 </script>
 
 <style scoped>

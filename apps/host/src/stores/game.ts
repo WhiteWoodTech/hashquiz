@@ -17,16 +17,27 @@ interface HostConnectedMsg {
   totalQuestions: number
   playerUrl: string
   quizMeta: QuizInfo
+  /** Local server: the token of the host screen that controls the room (see `HOST_TOKEN_KEY`). */
+  hostToken?: string
 }
 
 type ServerMsg =
   | GameEvent
   | HostConnectedMsg
+  | { type: 'host_refused' }
   | { type: 'host_ready'; joinCode: string; totalQuestions: number; playerUrl: string; quizMeta: QuizInfo }
 
 export type HostAction = 'host_start' | 'host_reveal' | 'host_next' | 'host_reset'
 
 type TransportFactory = (opts: { url: string; anonKey: string }) => IRealtimeTransport
+/**
+ * The local server gives the room to the first host screen and a token to come back with (page reload, second tab,
+ * lost connection). Kept per browser: another device of the network cannot take the host role.
+ */
+const HOST_TOKEN_KEY = 'hashquiz:host-token'
+const readHostToken = (): string | null => { try { return localStorage.getItem(HOST_TOKEN_KEY) } catch { return null } }
+const saveHostToken = (t: string): void => { try { localStorage.setItem(HOST_TOKEN_KEY, t) } catch { /* private mode */ } }
+
 let makeTransport: TransportFactory = opts => new SupabaseTransport(opts)
 /** Swaps the Supabase realtime transport (tests inject an in-memory one). */
 export function setHostTransport(f: TransportFactory): void { makeTransport = f }
@@ -46,6 +57,8 @@ export const useGameStore = defineStore('game', () => {
   const scores       = ref<Score[]>([])
   const podium       = ref<PodiumEntry[]>([])
   const quizMeta     = ref<QuizInfo | null>(null)
+  /** Local server: another host screen already controls the room. */
+  const hostRefused  = ref(false)
 
   let ws: WebSocket | null = null
   let session: SupabaseHostSession | null = null
@@ -87,7 +100,8 @@ export const useGameStore = defineStore('game', () => {
     }
     // existing local-WS implementation continues below — unchanged
     ws?.close()   // prevent leaking previous socket on reconnect
-    const url = `ws://localhost:3030/ws?role=host`
+    const token = readHostToken()
+    const url = `ws://localhost:3030/ws?role=host${token ? `&token=${encodeURIComponent(token)}` : ''}`
     const socket = new WebSocket(url)
     ws = socket
     socket.onmessage = (e: MessageEvent<string>) => {
@@ -110,7 +124,13 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function handle(msg: ServerMsg) {
+    if (msg.type === 'host_refused') {
+      hostRefused.value = true
+      return
+    }
     if (msg.type === 'host_connected' || msg.type === 'host_ready') {
+      if (msg.type === 'host_connected' && msg.hostToken) saveHostToken(msg.hostToken)
+      hostRefused.value = false
       joinCode.value  = msg.joinCode
       playerUrl.value = msg.playerUrl
       totalQs.value   = msg.totalQuestions
@@ -197,7 +217,7 @@ export const useGameStore = defineStore('game', () => {
     phase, joinCode, playerUrl, totalQs, players,
     question, questionIdx, answerCount, correctIds,
     choiceCounts, explanation, scores, podium,
-    quizMeta,
+    quizMeta, hostRefused,
     canGoToMenu,
     connect, send, startWithDeck, disposeSession, backToMenu,
   }

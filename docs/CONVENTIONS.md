@@ -35,7 +35,7 @@ type GameEvent =
 
 // Builder pattern for events
 const GameEvents = {
-  playerJoined: (player: PlayerState): GameEvent => ({ type: 'player_joined', player: toPublicPlayer(player) }),
+  playerJoined: (player: RoomPlayer): GameEvent => ({ type: 'player_joined', player: toPublicPlayer(player) }),
 }
 
 // Pinia stores — composition API style

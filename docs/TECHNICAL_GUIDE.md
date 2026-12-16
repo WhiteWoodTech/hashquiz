@@ -200,7 +200,8 @@ Bun HTTP + WebSocket server. Serves the game over a single port (3030).
 **WebSocket upgrade URLs:**
 
 - `ws://host:3030/ws?role=host[&token=<hostToken>]`
-- `ws://host:3030/ws?role=player&id=<id>&code=<code>`
+- `ws://host:3030/ws?role=player&id=<id>&code=<code>`: `id` is the player's private id, 32 hex characters
+  (`newPlayerId()` in `@hashquiz/core`); any other shape is refused (400)
 - `ws://host:3030/ws?role=solo&deck=<id>&key=<key>`
 
 Any other role is refused (400).
@@ -238,10 +239,12 @@ first deck by id. The folder is passed to the Vite children as `HASHQUIZ_DECKS_D
 |-----------|-----------|------------|
 | `host_connected` | Host only | `joinCode`, `hostToken`, `totalQuestions`, `playerUrl` |
 | `host_refused` | Refused host socket | — (the socket is then closed with code 4003) |
-| `player_joined` | All | `player: PublicPlayer` (`id`, `pseudo`, `score`, `joinedAt`: never the email) |
-| `player_left` | All | `playerId` |
+| `joined` | The joining player | `player: PublicPlayer` (its `id` is this player's alias), `quizMeta`, `playerCount` |
+| `state_snapshot` | The rejoining player | `snapshot: StateSnapshot`, whose `selfId` is this player's alias |
+| `player_joined` | All | `player: PublicPlayer` (`id` is the alias, then `pseudo`, `score`, `joinedAt`: never the email) |
+| `player_left` | All | `playerId` (alias) |
 | `question_started` | All | `question: QuestionPublic`, `idx` |
-| `answer_submitted` | All | `playerId`, `answerTimeMs` |
+| `answer_submitted` | All | `playerId` (alias) |
 | `answer_revealed` | All | `correct: string[]`, `scores: Score[]`, `choiceCounts: Record<string, number>`, `explanation?` |
 | `game_ended` | All | `podium: PodiumEntry[]` |
 | `game_reset` | All | — (back to lobby, same join code and players, scores 0) |
@@ -257,6 +260,13 @@ first deck by id. The folder is passed to the Vite children as `HASHQUIZ_DECKS_D
 - **Origin check**: a browser socket whose page host name differs from the socket's (`localhost`, `127.0.0.1` and
   `[::1]` count as one) is refused (403), so a page of another site cannot reach the room. Non-browser clients
   (no `Origin`) are accepted.
+- **Private player id, public alias**: a player's id is drawn in their browser (`newPlayerId()`: 128 bits from
+  `crypto.getRandomValues`, which, unlike `crypto.randomUUID`, also works on the LAN over plain http) and kept in
+  `sessionStorage`. Whoever presents it is that player, so it travels only between that browser and the server.
+  `GameEngine.addPlayer` gives each player a random public alias (`publicId`, 12 hex characters), and every room
+  event names players by it: `player_joined`, `player_rejoined`, `player_left`, `answer_submitted`, `Score.playerId`,
+  `PodiumEntry.playerId`. The player learns their own alias from `joined` or `StateSnapshot.selfId`. In Supabase mode
+  presence and `answer_submit` still carry the private id (to be addressed with the Supabase trust model).
 - **Player sockets**: the latest socket of a `playerId` replaces the previous one; messages and the close of a
   replaced socket are ignored, so it cannot drop or act for the player.
 - `GameEngine` guards against out-of-order commands with status checks (`lobby`, `active`, `finished`)

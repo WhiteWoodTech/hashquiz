@@ -146,9 +146,9 @@ HashQuiz » (link to hashquiz.dev) and a GitHub icon, lighter on hover.
 
 ### Rank
 
-After each reveal the store computes the player's rank with `rankOf(scores, playerId)` from `@hashquiz/core`
-(returns `{ rank, total }` or `null`) and exposes it as `rank` / `playerTotal`. The question view shows it as
-`3e / 12`.
+After each reveal the store computes the player's rank with `rankOf(scores, selfId)` from `@hashquiz/core`
+(returns `{ rank, total }` or `null`; `selfId` is the player's public alias, from `joined` or the snapshot)
+and exposes it as `rank` / `playerTotal`. The question view shows it as `3e / 12`.
 
 ---
 

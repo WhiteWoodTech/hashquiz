@@ -72,6 +72,18 @@ describe('GameEngine', () => {
     expect(engine.state.players.get('p1')?.pseudo).toBe('Alice')
   })
 
+  test('player_joined never carries the email to the room', () => {
+    const transport = makeTransport()
+    const engine = new GameEngine(makeQuiz(), transport, 'TEST01')
+    engine.addPlayer({ id: 'p1', pseudo: 'Alice', email: 'alice@test.com', score: 0, joinedAt: 1 })
+    const calls = (transport.broadcast as ReturnType<typeof mock>).mock.calls
+    const joined = calls.map((c: unknown[]) => c[1]).find((e: any) => e.type === 'player_joined') as any
+    expect(joined.player).toEqual({ id: 'p1', pseudo: 'Alice', score: 0, joinedAt: 1 })
+    expect(JSON.stringify(calls)).not.toContain('alice@test.com')
+    // The engine keeps it server-side.
+    expect(engine.state.players.get('p1')?.email).toBe('alice@test.com')
+  })
+
   test('removePlayer removes player from state', () => {
     const engine = new GameEngine(makeQuiz(), makeTransport(), 'TEST01')
     const player = { id: 'p1', pseudo: 'Alice', email: 'alice@test.com', score: 0, joinedAt: Date.now() }
@@ -410,5 +422,39 @@ describe('GameEngine — target-difficulty', () => {
     const engine = new GameEngine(quiz, makeTransport(), 'NODIFF')
     await engine.start()
     expect(engine.state.totalQuestions).toBe(4)
+  })
+})
+
+describe('GameEngine — input bounds', () => {
+  test('addPlayer caps the pseudo and drops an oversized or malformed email', () => {
+    const engine = new GameEngine(makeQuiz(), makeTransport(), 'TEST01')
+    engine.addPlayer({ id: 'p1', pseudo: `  ${'x'.repeat(1_000_000)}`, email: `${'a'.repeat(300)}@test.com`, score: 0, joinedAt: 1 })
+    engine.addPlayer({ id: 'p2', pseudo: '   ', email: 'not-an-email', score: 0, joinedAt: 1 })
+    expect(engine.state.players.get('p1')?.pseudo).toBe('x'.repeat(24))
+    expect(engine.state.players.get('p1')?.email).toBe('')
+    expect(engine.state.players.get('p2')?.pseudo).toBe('Anonymous')
+    expect(engine.state.players.get('p2')?.email).toBe('')
+  })
+
+  test('a rejoin cannot grow the pseudo past the cap either', () => {
+    const engine = new GameEngine(makeQuiz(), makeTransport(), 'TEST01')
+    engine.addPlayer({ id: 'p1', pseudo: 'Alice', email: '', score: 0, joinedAt: 1 })
+    engine.addPlayer({ id: 'p1', pseudo: 'y'.repeat(100), email: '', score: 0, joinedAt: 1 })
+    expect(engine.state.players.get('p1')?.pseudo).toBe('y'.repeat(24))
+  })
+
+  test('submitAnswer keeps only known choice ids, once each', async () => {
+    const transport = makeTransport()
+    const engine = new GameEngine(makeQuiz(), transport, 'TEST01')
+    engine.addPlayer({ id: 'p1', pseudo: 'Alice', email: '', score: 0, joinedAt: 1 })
+    await engine.start()
+    const { correct } = currentChoiceIds(transport)
+    const junk = Array.from({ length: 1000 }, (_, i) => `junk${i}`)
+    engine.submitAnswer('p1', [correct, correct, ...junk], 1000)
+    await engine.revealAnswer()
+    const calls = (transport.broadcast as ReturnType<typeof mock>).mock.calls
+    const revealed = calls.map((c: unknown[]) => c[1]).find((e: any) => e.type === 'answer_revealed') as any
+    expect(revealed.choiceCounts).toEqual({ [correct]: 1 })
+    expect(revealed.scores[0].delta).toBeGreaterThan(0)
   })
 })

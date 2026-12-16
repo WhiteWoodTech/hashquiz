@@ -60,7 +60,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useGameStore } from '../stores/game'
-import type { PlayerState } from '@hashquiz/core'
+import type { PublicPlayer } from '@hashquiz/core'
 import { BrandLogo, FxLobby, QrCode, PlayerList, QuizInfoPanel, groupPlayers } from '@hashquiz/ui'
 
 const game = useGameStore()
@@ -74,8 +74,8 @@ const memory = new Map<string, number>()
 const sides = computed(() => {
   const byId = new Map(game.players.map((p) => [p.id, p]))
   const groups = groupPlayers(game.players.map((p) => p.id), memory)
-  const left: { key: number; players: PlayerState[] }[] = []
-  const right: { key: number; players: PlayerState[] }[] = []
+  const left: { key: number; players: PublicPlayer[] }[] = []
+  const right: { key: number; players: PublicPlayer[] }[] = []
   for (const ids of groups) {
     const key = memory.get(ids[0]!)!
     const entry = { key, players: ids.map((id) => byId.get(id)!) }

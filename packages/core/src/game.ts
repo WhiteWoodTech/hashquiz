@@ -4,6 +4,19 @@ import { GameEvents, type StateSnapshot } from './events'
 import { calcPoints } from './scoring'
 import { serveQuestions, toPublic } from './selection'
 import type { GameState, PlayerState, Score, PodiumEntry, QuizInfo } from './types'
+import { EMAIL_RE } from './solo-backend'
+
+/** Same bound as solo pseudos (`verifySoloRun`, `runs.pseudo`). */
+export const MAX_PSEUDO_LENGTH = 24
+const MAX_EMAIL_LENGTH = 254
+
+/** Players send their own pseudo and email: bound them before they are stored or broadcast to the room. */
+const cleanPseudo = (raw: unknown): string => {
+  const p = typeof raw === 'string' ? raw.trim().slice(0, MAX_PSEUDO_LENGTH).trim() : ''
+  return p || 'Anonymous'
+}
+const cleanEmail = (raw: unknown): string =>
+  typeof raw === 'string' && raw.length <= MAX_EMAIL_LENGTH && EMAIL_RE.test(raw.trim()) ? raw.trim() : ''
 
 interface PendingAnswer {
   playerId: string
@@ -57,6 +70,7 @@ export class GameEngine {
    * false for a fresh player (broadcasts player_joined).
    */
   addPlayer(player: PlayerState): boolean {
+    player = { ...player, pseudo: cleanPseudo(player.pseudo), email: cleanEmail(player.email) }
     const existing = this.state.players.get(player.id)
     if (existing) {
       // Preserve server-authoritative score and joinedAt; update mutable identity fields
@@ -122,7 +136,11 @@ export class GameEngine {
   submitAnswer(playerId: string, choiceIds: string[], answerTimeMs: number): void {
     if (this.revealedForIdx === this.state.currentQuestionIdx) return  // already revealed
     if (this.pendingAnswers.has(playerId)) return                      // already answered
-    this.pendingAnswers.set(playerId, { playerId, choiceIds, answerTimeMs })
+    // Keep only this question's choice ids, once each: they are tallied and broadcast in choiceCounts.
+    const known = new Set(this.activeQuestions[this.state.currentQuestionIdx]?.choices.map(c => c.id) ?? [])
+    const ids = Array.isArray(choiceIds) ? [...new Set(choiceIds)].filter(id => known.has(id)) : []
+    const ms = typeof answerTimeMs === 'number' && Number.isFinite(answerTimeMs) ? answerTimeMs : Number.MAX_SAFE_INTEGER
+    this.pendingAnswers.set(playerId, { playerId, choiceIds: ids, answerTimeMs: ms })
     void this.transport.broadcast(this.channel, GameEvents.answerSubmitted(playerId))
   }
 

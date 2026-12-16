@@ -207,7 +207,7 @@ Displays a grid of player name chips. Used in the host lobby.
 
 | Prop | Type | Required | Description |
 |------|------|----------|-------------|
-| `players` | `PlayerState[]` | yes | List of connected players |
+| `players` | `PublicPlayer[]` | yes | List of connected players |
 | `align` | `'start' \| 'end'` | no | `'end'` right-aligns the chips and the empty text (host right side area) |
 
 ### Usage
@@ -292,3 +292,15 @@ solo catalog and intro).
   **📋 Fixed list** (every question, in file order). Each is hidden when its field is absent.
 - Questions metric: `totalQuestions`, followed by `/poolSize` when a game plays only part of the deck (e.g. `10/40`).
 - `quizFormat(meta, poolSize)` (`@hashquiz/core`) fills `poolSize`, `randomDraw` and `oneShoot` for every builder.
+
+---
+
+## renderMarkdown
+
+Not a component: `renderMarkdown(src?: string): string` turns Markdown (question explanations) into HTML that is
+safe for `v-html`. `marked` (`breaks`, `gfm`) does the rendering and DOMPurify removes scripts, event handlers and
+`javascript:` links. Without a DOM the text is escaped instead. Never pass `marked` output to `v-html` directly.
+
+```vue
+<div v-html="renderMarkdown(game.explanation)" />
+```

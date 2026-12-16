@@ -18,6 +18,8 @@ interface ServerHandle {
   port: number
   server: HashQuizServer
   joinCode: string
+  /** The host token of the first host screen: later host sockets need it. */
+  hostToken: string
 }
 
 async function makeServer(graceMs: number): Promise<ServerHandle> {
@@ -27,18 +29,18 @@ async function makeServer(graceMs: number): Promise<ServerHandle> {
   // Reach into the instance to grab the join code (not exposed publicly, so we go through a side channel)
   // Trick: open a host WS, read the host_connected payload
   const ws = new WebSocket(`ws://localhost:${port}/ws?role=host`)
-  const joinCode = await new Promise<string>((resolveJ, rejectJ) => {
+  const { joinCode, hostToken } = await new Promise<{ joinCode: string; hostToken: string }>((resolveJ, rejectJ) => {
     const t = setTimeout(() => rejectJ(new Error('timeout waiting for host_connected')), 2000)
     ws.onmessage = (e) => {
-      const d = JSON.parse(String(e.data)) as { type: string; joinCode?: string }
-      if (d.type === 'host_connected' && d.joinCode) {
+      const d = JSON.parse(String(e.data)) as { type: string; joinCode?: string; hostToken?: string }
+      if (d.type === 'host_connected' && d.joinCode && d.hostToken) {
         clearTimeout(t)
-        resolveJ(d.joinCode)
+        resolveJ({ joinCode: d.joinCode, hostToken: d.hostToken })
         ws.close()
       }
     }
   })
-  return { port, server, joinCode }
+  return { port, server, joinCode, hostToken }
 }
 
 function joinPlayer(port: number, joinCode: string, playerId: string, pseudo: string): Promise<{ ws: WebSocket; messages: unknown[] }> {
@@ -63,9 +65,9 @@ function joinPlayer(port: number, joinCode: string, playerId: string, pseudo: st
 
 describe('HashQuizServer — grace period and rejoin', () => {
   test('player who reconnects within graceMs preserves their slot (no player_left broadcast)', async () => {
-    const { port, joinCode } = await makeServer(500)
+    const { port, joinCode, hostToken } = await makeServer(500)
     const hostMessages: Array<{ type: string; playerId?: string; player?: { id: string } }> = []
-    const hostWs = new WebSocket(`ws://localhost:${port}/ws?role=host`)
+    const hostWs = new WebSocket(`ws://localhost:${port}/ws?role=host&token=${hostToken}`)
     await new Promise<void>(r => { hostWs.onopen = () => r() })
     hostWs.onmessage = e => hostMessages.push(JSON.parse(String(e.data)))
 
@@ -91,11 +93,11 @@ describe('HashQuizServer — grace period and rejoin', () => {
   })
 
   test('rejoin during an active question delivers a snapshot with deadlineMs and accepts a late submit', async () => {
-    const { port, joinCode } = await makeServer(2000)
+    const { port, joinCode, hostToken } = await makeServer(2000)
 
     // Host opens, waits for host_connected, then sends host_start once a player has joined
     const hostMessages: Array<{ type: string; playerId?: string; player?: { id: string }; scores?: Array<{ playerId: string; score: number; delta: number }> }> = []
-    const hostWs = new WebSocket(`ws://localhost:${port}/ws?role=host`)
+    const hostWs = new WebSocket(`ws://localhost:${port}/ws?role=host&token=${hostToken}`)
     await new Promise<void>(r => { hostWs.onopen = () => r() })
     hostWs.onmessage = e => hostMessages.push(JSON.parse(String(e.data)))
     await waitFor(() => hostMessages.find(m => m.type === 'host_connected'))
@@ -143,10 +145,10 @@ describe('HashQuizServer — grace period and rejoin', () => {
   test('rejoin after game_ended delivers a finished snapshot with the podium', async () => {
     // Use a quiz with a single question via the demo file is impractical; instead, run the whole game quickly.
     // To keep the test bounded, we use a generous grace and step through every question via the host.
-    const { port, joinCode } = await makeServer(5000)
+    const { port, joinCode, hostToken } = await makeServer(5000)
 
     const hostMessages: Array<{ type: string; podium?: Array<{ playerId: string; rank: number }>; player?: { id: string } }> = []
-    const hostWs = new WebSocket(`ws://localhost:${port}/ws?role=host`)
+    const hostWs = new WebSocket(`ws://localhost:${port}/ws?role=host&token=${hostToken}`)
     await new Promise<void>(r => { hostWs.onopen = () => r() })
     hostWs.onmessage = e => hostMessages.push(JSON.parse(String(e.data)))
     const hostConnected = await waitFor(() => hostMessages.find((m): m is { type: 'host_connected'; totalQuestions: number } =>
@@ -180,9 +182,9 @@ describe('HashQuizServer — grace period and rejoin', () => {
   })
 
   test('player who does not reconnect within graceMs is removed', async () => {
-    const { port, joinCode } = await makeServer(150)
+    const { port, joinCode, hostToken } = await makeServer(150)
     const hostMessages: Array<{ type: string; playerId?: string; player?: { id: string } }> = []
-    const hostWs = new WebSocket(`ws://localhost:${port}/ws?role=host`)
+    const hostWs = new WebSocket(`ws://localhost:${port}/ws?role=host&token=${hostToken}`)
     await new Promise<void>(r => { hostWs.onopen = () => r() })
     hostWs.onmessage = e => hostMessages.push(JSON.parse(String(e.data)))
 

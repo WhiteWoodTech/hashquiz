@@ -197,14 +197,19 @@ A run and its answers are written in one transaction. Top and rank use the same 
 
 Bun HTTP + WebSocket server. Serves the game over a single port (3030).
 
-**WebSocket upgrade URL:** `ws://host:3030/ws?role=<role>[&id=<id>&code=<code>]`
+**WebSocket upgrade URLs:**
+
+- `ws://host:3030/ws?role=host[&token=<hostToken>]`
+- `ws://host:3030/ws?role=player&id=<id>&code=<code>`
+- `ws://host:3030/ws?role=solo&deck=<id>&key=<key>`
+
+Any other role is refused (400).
 
 **HTTP routes:**
 
-- `GET /` → host HTML (redirect to Vite in Phase 2)
-- `GET /play` → player HTML
 - `GET /ws` → WebSocket upgrade
 - `/solo/*` → local solo API (see `@hashquiz/backend-local`), when the server has a decks folder
+- any other path → an information page linking to the host app (`:3031/host/`), without room data
 
 `HashQuizServerOptions` takes `decksDir?` and `soloDbPath?`. `hashquiz dev <file | folder> [--decks <dir>]`: a file
 is the room deck and the decks folder is `--decks`, else the monorepo `repoDecksDir` (`HASHQUIZ_DECKS_DIR`, else
@@ -231,7 +236,8 @@ first deck by id. The folder is passed to the Vite children as `HASHQUIZ_DECKS_D
 
 | Event type | Recipients | Key fields |
 |-----------|-----------|------------|
-| `host_connected` | Host only | `joinCode`, `totalQuestions`, `playerUrl` |
+| `host_connected` | Host only | `joinCode`, `hostToken`, `totalQuestions`, `playerUrl` |
+| `host_refused` | Refused host socket | — (the socket is then closed with code 4003) |
 | `player_joined` | All | `player: PublicPlayer` (`id`, `pseudo`, `score`, `joinedAt`: never the email) |
 | `player_left` | All | `playerId` |
 | `question_started` | All | `question: QuestionPublic`, `idx` |
@@ -242,8 +248,17 @@ first deck by id. The folder is passed to the Vite children as `HASHQUIZ_DECKS_D
 
 ### Security
 
+- **Host role, trust on first use**: the first `role=host` socket claims the room and gets a random `hostToken` in
+  `host_connected`. The host app keeps it in `localStorage` (`hashquiz:host-token`) and sends it as `&token=` on
+  every connection. A later host socket without it gets `host_refused`, is closed (4003) and never joins the room:
+  no join code, no events. Restarting `hashquiz dev` frees the host role.
 - Host commands (`host_start`, `host_reveal`, `host_next`, `host_reset`) are rejected if the sender's `role !== 'host'`
 - Players are rejected at WS upgrade time if their `?code=` does not match the active join code
+- **Origin check**: a browser socket whose page host name differs from the socket's (`localhost`, `127.0.0.1` and
+  `[::1]` count as one) is refused (403), so a page of another site cannot reach the room. Non-browser clients
+  (no `Origin`) are accepted.
+- **Player sockets**: the latest socket of a `playerId` replaces the previous one; messages and the close of a
+  replaced socket are ignored, so it cannot drop or act for the player.
 - `GameEngine` guards against out-of-order commands with status checks (`lobby`, `active`, `finished`)
 - Player emails stay on the server: room events carry `toPublicPlayer()`, and Supabase presence never holds the email
 - `GameEngine.addPlayer` caps the pseudo at 24 characters and keeps only a valid email (≤ 254);

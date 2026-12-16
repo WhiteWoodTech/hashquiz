@@ -1,6 +1,6 @@
 import { parseQuizFile, validateQuiz } from '@hashquiz/parser'
 import type { Quiz } from '@hashquiz/parser'
-import { GameEngine, quizFormat, toPublicPlayer } from '@hashquiz/core'
+import { GameEngine, isPlayerId, quizFormat, toPublicPlayer } from '@hashquiz/core'
 import type { PlayerState, QuizInfo } from '@hashquiz/core'
 import { LocalTransport } from '@hashquiz/backend-local'
 import {
@@ -301,7 +301,10 @@ export class HashQuizServer {
             return new Response('WebSocket upgrade failed', { status: 400 })
           }
           if (role !== 'player' && role !== 'host') return new Response('Unknown role', { status: 400 })
-          const playerId = url.searchParams.get('id') ?? crypto.randomUUID()
+          // A player's id is their only proof of identity: refuse ids not drawn like newPlayerId's.
+          const id = url.searchParams.get('id')
+          if (role === 'player' && !isPlayerId(id)) return new Response('Invalid player id', { status: 400 })
+          const playerId = role === 'player' && id ? id : crypto.randomUUID()
           // Players must provide the correct join code
           if (role === 'player' && url.searchParams.get('code') !== self.joinCode) {
             return new Response('Invalid join code', { status: 403 })
@@ -410,9 +413,11 @@ export class HashQuizServer {
                   snapshot: self.engine.buildSnapshot(playerId, self.quizMeta),
                 }))
               } else {
+                const admitted = self.engine.state.players.get(playerId)
+                if (!admitted) return
                 ws.send(JSON.stringify({
                   type: 'joined',
-                  player: toPublicPlayer(self.engine.state.players.get(playerId) ?? player),
+                  player: toPublicPlayer(admitted),
                   quizMeta: self.quizMeta,
                   playerCount: self.engine.state.players.size,
                 }))

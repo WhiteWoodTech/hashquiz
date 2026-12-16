@@ -78,10 +78,50 @@ describe('GameEngine', () => {
     engine.addPlayer({ id: 'p1', pseudo: 'Alice', email: 'alice@test.com', score: 0, joinedAt: 1 })
     const calls = (transport.broadcast as ReturnType<typeof mock>).mock.calls
     const joined = calls.map((c: unknown[]) => c[1]).find((e: any) => e.type === 'player_joined') as any
-    expect(joined.player).toEqual({ id: 'p1', pseudo: 'Alice', score: 0, joinedAt: 1 })
+    expect(joined.player).toEqual({ id: engine.publicIdOf('p1'), pseudo: 'Alice', score: 0, joinedAt: 1 })
     expect(JSON.stringify(calls)).not.toContain('alice@test.com')
     // The engine keeps it server-side.
     expect(engine.state.players.get('p1')?.email).toBe('alice@test.com')
+  })
+
+  test('room events name players by their public alias, never by their private id', async () => {
+    const transport = makeTransport()
+    const engine = new GameEngine(makeQuiz(), transport, 'TEST01')
+    const secret = 'a'.repeat(32)
+    engine.addPlayer({ id: secret, pseudo: 'Alice', email: '', score: 0, joinedAt: 1 })
+    engine.addPlayer({ id: 'b'.repeat(32), pseudo: 'Bob', email: '', score: 0, joinedAt: 2 })
+    const alias = engine.publicIdOf(secret)!
+    expect(alias).toMatch(/^[0-9a-f]{12}$/)
+    expect(alias).not.toBe(engine.publicIdOf('b'.repeat(32)))
+    // Rejoining keeps the alias.
+    engine.addPlayer({ id: secret, pseudo: 'Alice', email: '', score: 0, joinedAt: 3 })
+    expect(engine.publicIdOf(secret)).toBe(alias)
+
+    await engine.start()
+    const { correct } = currentChoiceIds(transport)
+    engine.submitAnswer(secret, [correct], 1000)
+    await engine.revealAnswer()
+    await engine.nextQuestion()
+    engine.removePlayer(secret)
+
+    const sent = JSON.stringify((transport.broadcast as ReturnType<typeof mock>).mock.calls)
+    expect(sent).not.toContain(secret)
+    expect(sent).toContain(alias)
+    expect(engine.buildSnapshot('b'.repeat(32), { title: 'Q', tags: [], totalQuestions: 2,
+      difficultyDistribution: { easy: 0, medium: 100, hard: 0 } } as any).selfId).toBe(engine.publicIdOf('b'.repeat(32))!)
+  })
+
+  test('answers from a player who is not in the room are ignored', async () => {
+    const transport = makeTransport()
+    const engine = new GameEngine(makeQuiz(), transport, 'TEST01')
+    engine.addPlayer({ id: 'p1', pseudo: 'Alice', email: '', score: 0, joinedAt: 1 })
+    await engine.start()
+    const { correct } = currentChoiceIds(transport)
+    engine.submitAnswer('ghost', [correct], 1000)
+    const calls = (transport.broadcast as ReturnType<typeof mock>).mock.calls.map((c: unknown[]) => c[1] as any)
+    expect(calls.some(e => e.type === 'answer_submitted')).toBe(false)
+    const scores = await engine.revealAnswer()
+    expect(scores.map(s => s.pseudo)).toEqual(['Alice'])
   })
 
   test('removePlayer removes player from state', () => {
@@ -106,7 +146,7 @@ describe('GameEngine', () => {
     const { correct } = currentChoiceIds(transport)
     engine.submitAnswer('p1', [correct], 10000)  // 10s remaining
     const revealed = await engine.revealAnswer()
-    expect(revealed.find(s => s.playerId === 'p1')?.delta).toBe(100)
+    expect(revealed.find(s => s.playerId === engine.publicIdOf('p1'))?.delta).toBe(100)
     expect(engine.state.players.get('p1')?.score).toBe(100)
   })
 
@@ -118,7 +158,7 @@ describe('GameEngine', () => {
     const { wrong } = currentChoiceIds(transport)
     engine.submitAnswer('p1', [wrong], 10000)  // wrong answer
     const revealed = await engine.revealAnswer()
-    expect(revealed.find(s => s.playerId === 'p1')?.delta).toBe(0)
+    expect(revealed.find(s => s.playerId === engine.publicIdOf('p1'))?.delta).toBe(0)
   })
 
   test('nextQuestion advances current question index', async () => {
@@ -169,8 +209,8 @@ describe('GameEngine', () => {
     engine.submitAnswer('p1', [correct], -7_188_000)
     const revealed = await engine.revealAnswer()
     // Must not exceed max possible score for a 20s question (50 + 20*5 = 150)
-    expect(revealed.find(s => s.playerId === 'p1')?.delta).toBeLessThanOrEqual(150)
-    expect(revealed.find(s => s.playerId === 'p1')?.delta).toBeGreaterThanOrEqual(0)
+    expect(revealed.find(s => s.playerId === engine.publicIdOf('p1'))?.delta).toBeLessThanOrEqual(150)
+    expect(revealed.find(s => s.playerId === engine.publicIdOf('p1'))?.delta).toBeGreaterThanOrEqual(0)
   })
 
   test('revealAnswer broadcasts answer_revealed with empty choiceCounts when no answers submitted', async () => {

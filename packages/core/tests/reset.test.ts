@@ -101,8 +101,8 @@ describe('GameEngine — reset (replay in the same room)', () => {
     // Answers on the first question of the replay must not be refused as "already revealed".
     engine.submitAnswer('p1', [correctId(t)], 1000)
     const scores = await engine.revealAnswer()
-    expect(scores.find(s => s.playerId === 'p1')!.delta).toBeGreaterThan(0)
-    expect(scores.find(s => s.playerId === 'p1')!.score).toBe(scores.find(s => s.playerId === 'p1')!.delta)
+    expect(scores.find(s => s.playerId === engine.publicIdOf('p1'))!.delta).toBeGreaterThan(0)
+    expect(scores.find(s => s.playerId === engine.publicIdOf('p1'))!.score).toBe(scores.find(s => s.playerId === engine.publicIdOf('p1'))!.delta)
   })
 
   test('reset() is a no-op when the game is not finished', async () => {

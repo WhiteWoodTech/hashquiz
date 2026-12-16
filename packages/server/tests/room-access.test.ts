@@ -1,4 +1,5 @@
 import { describe, test, expect, afterEach } from 'bun:test'
+import { pid } from './player-id'
 import { HashQuizServer, sameMachineOrigin } from '../src/server'
 import { resolve } from 'node:path'
 
@@ -98,7 +99,7 @@ describe('HashQuizServer — connection rules', () => {
 
   test('a page from another site cannot open a room socket', async () => {
     const port = start()
-    for (const q of ['role=host', 'role=player&id=p1&code=X', `role=solo&deck=d&key=k`]) {
+    for (const q of ['role=host', `role=player&id=${pid('p1')}&code=X`, `role=solo&deck=d&key=k`]) {
       const res = await upgrade(port, q, { origin: 'https://evil.example' })
       expect(res.status).toBe(403)
     }
@@ -125,7 +126,7 @@ describe('HashQuizServer — player sockets', () => {
   test('closing a replaced socket does not drop the player', async () => {
     const port = start(0)
     const { host, joinCode } = await claimHost(port)
-    const url = `ws://localhost:${port}/ws?role=player&id=p1&code=${joinCode}`
+    const url = `ws://localhost:${port}/ws?role=player&id=${pid('p1')}&code=${joinCode}`
     const first = open(url)
     await new Promise<void>(r => { first.ws.onopen = () => r() })
     first.ws.send(JSON.stringify({ type: 'player_join', pseudo: 'Alice' }))

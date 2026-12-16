@@ -1,4 +1,5 @@
 import { describe, test, expect } from 'bun:test'
+import { pid } from './player-id'
 import { HashQuizServer } from '../src/server'
 import { resolve } from 'node:path'
 
@@ -32,7 +33,7 @@ describe('HashQuizServer — host_reset (Rejouer)', () => {
 
     const host = await open(`ws://localhost:${port}/ws?role=host`)
     const { joinCode } = await waitFor(() => host.messages.find(m => m.type === 'host_connected'))
-    const player = await open(`ws://localhost:${port}/ws?role=player&id=p1&code=${joinCode}`)
+    const player = await open(`ws://localhost:${port}/ws?role=player&id=${pid('p1')}&code=${joinCode}`)
     player.ws.send(JSON.stringify({ type: 'player_join', pseudo: 'Alice', email: '' }))
     await waitFor(() => player.messages.find(m => m.type === 'joined'))
 

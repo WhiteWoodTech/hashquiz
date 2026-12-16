@@ -14,7 +14,8 @@ docker run --rm -it -p 3030-3032:3030-3032 -v "$PWD:/data" \
   ghcr.io/whitewoodtech/hashquiz
 ```
 
-Then open `http://localhost:3031/host/` on the projector. Players scan the QR code or open
+Then open `http://localhost:3031/host/` on the projector. The first browser that opens it controls the room: restart the
+container to control it from another browser. Players scan the QR code or open
 `http://<HASHQUIZ_PUBLIC_HOST>:3032/` on their phone (same Wi-Fi) and type the join code.
 
 | Item | Value |

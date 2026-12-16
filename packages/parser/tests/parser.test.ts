@@ -430,3 +430,17 @@ difficulty: easy
     expect(quiz.meta.targetDifficulty).toBeUndefined()
   })
 })
+
+describe('front matter engines', () => {
+  const g = globalThis as Record<string, unknown>
+  const deck = (opening: string) =>
+    `${opening}\n{ title: (globalThis.__hqProbe = 'ran', 'T') }\n---\n---\ntype: single\n---\n\n## Q?\n\n- [x] A\n- [ ] B\n`
+
+  for (const opening of ['---js', '---javascript', '---JS']) {
+    test(`refuses a ${opening} front matter without running it`, () => {
+      delete g['__hqProbe']
+      expect(() => parseQuizFile(deck(opening))).toThrow(/not allowed/)
+      expect(g['__hqProbe']).toBeUndefined()
+    })
+  }
+})

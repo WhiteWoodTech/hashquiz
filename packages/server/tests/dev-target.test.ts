@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { resolveDevTarget } from '../src/dev'
+import { resolveDevTarget, resolveStaticPath } from '../src/dev'
 import { repoDecksDir } from '../src/vite-plugin'
 
 const REPO = resolve(import.meta.dir, '../../..')
@@ -74,5 +74,27 @@ describe('repoDecksDir', () => {
     expect(repoDecksDir(root)).toBe(join(root, 'tests/fixtures'))
     mkdirSync(join(root, 'decks'))
     expect(repoDecksDir(root)).toBe(join(root, 'decks'))
+  })
+})
+
+describe('resolveStaticPath', () => {
+  const base = resolve('/srv/web')
+
+  test('resolves a file inside the base folder', () => {
+    expect(resolveStaticPath(base, '/assets/app.js')).toBe(join(base, 'assets/app.js'))
+    expect(resolveStaticPath(base, '/')).toBe(base)
+  })
+
+  test('refuses a sibling folder sharing the prefix', () => {
+    expect(resolveStaticPath(base, '/..%2Fweb-old%2Fsecret.txt')).toBeNull()
+    expect(resolveStaticPath(base, '/../web-old/secret.txt')).toBeNull()
+  })
+
+  test('refuses anything above the base folder', () => {
+    expect(resolveStaticPath(base, '/..%2F..%2Fetc%2Fpasswd')).toBeNull()
+  })
+
+  test('a malformed escape is a bad request, not a crash', () => {
+    expect(resolveStaticPath(base, '/%E0%A4%A')).toBe('bad-request')
   })
 })

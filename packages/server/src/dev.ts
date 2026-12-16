@@ -1,6 +1,6 @@
 import { HashQuizServer } from './server'
 import { existsSync, statSync, watch } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { renderConfigScript } from '@hashquiz/core'
 import { findMonorepoRoot, findWebDist } from './web-dist'
@@ -87,6 +87,20 @@ export function devCommand(arg: string, port?: number, decksFlag?: string): void
 }
 
 /**
+ * The file a request path points to inside `base`, or null when it would leave `base` (`..`, including
+ * into a sibling folder sharing the prefix, such as `web-old` next to `web`). 'bad-request' for a
+ * malformed percent escape.
+ */
+export function resolveStaticPath(base: string, pathname: string): string | null | 'bad-request' {
+  let decoded: string
+  try { decoded = decodeURIComponent(pathname) } catch { return 'bad-request' }
+  const file = resolve(join(base, decoded))
+  const rel = relative(base, file)
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null
+  return file
+}
+
+/**
  * Minimal static server for the prebuilt apps, local transport config, decks listed from `decksDir`.
  * Files of `publicDir` win over the apps' files; its `theme.css` is linked from the pages.
  */
@@ -110,8 +124,9 @@ function serveStatic(root: string, port: number, home: string, decksDir: string,
         { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
       )
       for (const base of publicDir ? [publicDir, root] : [root]) {
-        const file = resolve(join(base, decodeURIComponent(pathname)))
-        if (!file.startsWith(base)) return new Response('Not found', { status: 404 })
+        const file = resolveStaticPath(base, pathname)
+        if (file === 'bad-request') return new Response('Bad request', { status: 400 })
+        if (file === null) return new Response('Not found', { status: 404 })
         if (existsSync(file) && statSync(file).isFile()) return file.endsWith('.html') ? page(file) : new Response(Bun.file(file))
         const dirIndex = join(file, 'index.html')
         if (base === root && existsSync(dirIndex)) return page(dirIndex)
